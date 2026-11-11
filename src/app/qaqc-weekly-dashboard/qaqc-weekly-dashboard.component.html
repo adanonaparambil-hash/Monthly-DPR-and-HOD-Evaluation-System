@@ -37,14 +37,26 @@
       <ul class="forms" aria-label="Form names">
         <li *ngFor="let f of formNames"><b>{{ f.code }}</b><span>{{ f.name }}</span></li>
       </ul>
+      <button type="button" class="btn pri kiosk-btn" (click)="toggleKiosk()" [attr.aria-pressed]="kiosk" [attr.aria-label]="kiosk ? 'Exit full screen' : 'Full screen view'" [title]="kiosk ? 'Exit full screen' : 'Full screen view - hides the menu and the top bar'">
+        <span class="material-symbols-outlined" [qaIcon]="kiosk ? 'fullscreen_exit' : 'fullscreen'"></span><span class="rt">View</span></button>
       <button type="button" class="btn pri" (click)="refresh()" [disabled]="loading" aria-label="Refresh" title="Refresh">
-        <span class="material-symbols-outlined" [class.spin]="loading">refresh</span><span class="rt">Refresh</span></button>
+        <span class="material-symbols-outlined" [class.spin]="loading" qaIcon="refresh"></span><span class="rt">Refresh</span></button>
     </div>
   </header>
 
   <div class="alert an" *ngIf="loadError" role="alert">
-    <span class="material-symbols-outlined">info</span><span>{{ loadError }}</span>
+    <span class="material-symbols-outlined" qaIcon="info"></span><span>{{ loadError }}</span>
     <button type="button" class="btn" (click)="retry()">Retry</button>
+  </div>
+
+  <!-- who may see which project: set on the server (IT Admin > QA/QC Project Access) -->
+  <div class="alert acc none" *ngIf="loaded && !loadError && accessMode === 'NONE'" role="status">
+    <span class="material-symbols-outlined" qaIcon="info"></span>
+    <span><b>No projects are assigned to you yet.</b> Ask the QA/QC team or IT to add your projects in IT Admin &rsaquo; QA/QC Project Access.</span>
+  </div>
+  <div class="alert acc lim" *ngIf="loaded && !loadError && accessMode === 'LIMITED'" role="status">
+    <span class="material-symbols-outlined" qaIcon="verified"></span>
+    <span>Showing the {{ allProjects.length }} project{{ allProjects.length === 1 ? '' : 's' }} assigned to you.</span>
   </div>
 
   <!-- ═══════════════ KPI TILES — click one to rank the projects by it ═══════════════ -->
@@ -52,50 +64,50 @@
     <!-- tap a tile (or any number on it) for the records behind it; the small arrows button ranks the project list by that tile -->
     <div class="kt an" style="--tc:var(--a3);--d:80ms" [class.on]="lens === 'obs'" role="button" tabindex="0"
          (click)="openAll($event, 'OBS', 'OPEN', kObsOpen)" (keydown.enter)="openAll($event, 'OBS', 'OPEN', kObsOpen)" title="List the open observations">
-      <span class="kt-bg material-symbols-outlined">visibility</span>
+      <span class="kt-bg material-symbols-outlined" qaIcon="visibility"></span>
       <span class="lbl">Observations open</span>
       <span class="kt-v"><b [attr.data-cu]="kObsOpen">{{ kObsOpen | number }}</b>
         <button type="button" class="kt-sm" (click)="openAll($event, 'OBS', 'TOTAL', kObsTotal)" title="List all observations">of {{ kObsTotal | number }}</button></span>
       <span class="kt-bar"><i [style.width.%]="kObsPct"></i></span>
       <span class="kt-n"><button type="button" class="kt-sm" (click)="openAll($event, 'OBS', 'CLOSED', kObsClosed)" title="List the closed observations">{{ kObsClosed | number }} closed</button> · {{ kObsPct }}%</span>
-      <button type="button" class="kt-rank" [class.on]="lens === 'obs'" (click)="$event.stopPropagation(); setLens('obs')" title="Rank the projects by this number" aria-label="Rank the projects by open observations"><span class="material-symbols-outlined">swap_vert</span></button>
+      <button type="button" class="kt-rank" [class.on]="lens === 'obs'" (click)="$event.stopPropagation(); setLens('obs')" title="Rank the projects by this number" aria-label="Rank the projects by open observations"><span class="material-symbols-outlined" qaIcon="swap_vert"></span></button>
     </div>
 
     <div class="kt an" style="--tc:var(--a4);--d:140ms" [class.on]="lens === 'ncr'" role="button" tabindex="0"
          (click)="openAll($event, 'NCR', 'OPEN', kNcrOpen)" (keydown.enter)="openAll($event, 'NCR', 'OPEN', kNcrOpen)" title="List the open NCRs">
-      <span class="kt-bg material-symbols-outlined">report_problem</span>
+      <span class="kt-bg material-symbols-outlined" qaIcon="report_problem"></span>
       <span class="lbl">NCRs open</span>
       <span class="kt-v"><b [attr.data-cu]="kNcrOpen">{{ kNcrOpen | number }}</b>
         <button type="button" class="kt-sm" (click)="openAll($event, 'NCR', 'TOTAL', kNcrCum)" title="List all NCRs">of {{ kNcrCum | number }}</button></span>
       <span class="kt-bar"><i [style.width.%]="kNcrPct"></i></span>
       <span class="kt-n"><button type="button" class="kt-sm" (click)="openAll($event, 'NCR', 'CLOSED', kNcrClosed)" title="List the closed NCRs">{{ kNcrClosed | number }} closed</button> · {{ kNcrPct }}%</span>
-      <button type="button" class="kt-rank" [class.on]="lens === 'ncr'" (click)="$event.stopPropagation(); setLens('ncr')" title="Rank the projects by this number" aria-label="Rank the projects by open NCRs"><span class="material-symbols-outlined">swap_vert</span></button>
+      <button type="button" class="kt-rank" [class.on]="lens === 'ncr'" (click)="$event.stopPropagation(); setLens('ncr')" title="Rank the projects by this number" aria-label="Rank the projects by open NCRs"><span class="material-symbols-outlined" qaIcon="swap_vert"></span></button>
     </div>
 
     <div class="kt an" style="--tc:var(--a1);--d:200ms" [class.on]="lens === 'week'" role="button" tabindex="0"
          (click)="openClosedWeek($event)" (keydown.enter)="openClosedWeek($event)" title="List what was closed this week">
-      <span class="kt-bg material-symbols-outlined">task_alt</span>
+      <span class="kt-bg material-symbols-outlined" qaIcon="task_alt"></span>
       <span class="lbl">Closed this week</span>
       <span class="kt-v"><b [attr.data-cu]="kClosedWeek">{{ kClosedWeek | number }}</b>
         <span class="dl" *ngIf="closedDelta !== null" [class.up]="closedDelta > 0" [class.dn]="closedDelta < 0">
-          <span class="material-symbols-outlined">{{ closedDelta > 0 ? 'arrow_upward' : closedDelta < 0 ? 'arrow_downward' : 'remove' }}</span>{{ closedDelta < 0 ? -closedDelta : closedDelta }}</span></span>
+          <span class="material-symbols-outlined" [qaIcon]="closedDelta > 0 ? 'arrow_upward' : closedDelta < 0 ? 'arrow_downward' : 'remove'"></span>{{ closedDelta < 0 ? -closedDelta : closedDelta }}</span></span>
       <span class="kt-n"><button type="button" class="kt-sm" (click)="openAll($event, 'OBS', 'WEEK', kObsWeek)" title="List the observations closed this week"><b>{{ kObsWeek }}</b> observations</button> · <button type="button" class="kt-sm" (click)="openAll($event, 'NCR', 'WEEK', kNcrWeek)" title="List the NCRs closed this week"><b>{{ kNcrWeek }}</b> NCRs</button></span>
       <span class="kt-n sm">{{ closedDelta === null ? 'vs last week …' : 'vs last week' }}</span>
-      <button type="button" class="kt-rank" [class.on]="lens === 'week'" (click)="$event.stopPropagation(); setLens('week')" title="Rank the projects by this number" aria-label="Rank the projects by what they closed this week"><span class="material-symbols-outlined">swap_vert</span></button>
+      <button type="button" class="kt-rank" [class.on]="lens === 'week'" (click)="$event.stopPropagation(); setLens('week')" title="Rank the projects by this number" aria-label="Rank the projects by what they closed this week"><span class="material-symbols-outlined" qaIcon="swap_vert"></span></button>
     </div>
 
     <div class="kt an" style="--tc:var(--a6);--d:260ms" [class.on]="lens === 'trn'" role="button" tabindex="0"
          (click)="openAll($event, 'TRN', 'TOTAL', kTrn)" (keydown.enter)="openAll($event, 'TRN', 'TOTAL', kTrn)" title="List the trainings">
-      <span class="kt-bg material-symbols-outlined">school</span>
+      <span class="kt-bg material-symbols-outlined" qaIcon="school"></span>
       <span class="lbl">Trainings held</span>
       <span class="kt-v"><b [attr.data-cu]="kTrn">{{ kTrn | number }}</b></span>
       <span class="kt-n">QTBT training reports</span>
       <span class="kt-n sm"><button type="button" class="kt-sm" (click)="openAll($event, 'TRN', 'WEEK', kTrnWeek)" title="List the trainings held this week">{{ kTrnWeek }} this week</button> · across {{ rowsWithTrainings }} project{{ rowsWithTrainings === 1 ? '' : 's' }}</span>
-      <button type="button" class="kt-rank" [class.on]="lens === 'trn'" (click)="$event.stopPropagation(); setLens('trn')" title="Rank the projects by this number" aria-label="Rank the projects by trainings held"><span class="material-symbols-outlined">swap_vert</span></button>
+      <button type="button" class="kt-rank" [class.on]="lens === 'trn'" (click)="$event.stopPropagation(); setLens('trn')" title="Rank the projects by this number" aria-label="Rank the projects by trainings held"><span class="material-symbols-outlined" qaIcon="swap_vert"></span></button>
     </div>
 
     <div class="kt an" style="--tc:var(--a5);--d:320ms" role="button" tabindex="0" (click)="goIr()" (keydown.enter)="goIr()" title="Go to the inspection requests">
-      <span class="kt-bg material-symbols-outlined">fact_check</span>
+      <span class="kt-bg material-symbols-outlined" qaIcon="fact_check"></span>
       <span class="lbl">Inspection requests</span>
       <span class="kt-v"><b [attr.data-cu]="kWir + kMir">{{ kWir + kMir | number }}</b></span>
       <span class="kt-n">WIR <button type="button" class="kt-sm" (click)="openIr($event, 'WIR', kWir)" title="List the work inspection requests"><b>{{ kWir | number }}</b></button> · MIR <button type="button" class="kt-sm" (click)="openIr($event, 'MIR', kMir)" title="List the material inspection requests"><b>{{ kMir | number }}</b></button></span>
@@ -111,26 +123,26 @@
         <div class="ctl pbar">
           <div class="picker" *ngIf="allProjects.length">
             <button type="button" class="btn pk" (click)="togglePicker($event)" [class.open]="pickerOpen" aria-haspopup="listbox" [attr.aria-expanded]="pickerOpen">
-              <span class="material-symbols-outlined">apartment</span>{{ pickerText }}
-              <span class="material-symbols-outlined chev">expand_more</span></button>
+              <span class="material-symbols-outlined" qaIcon="apartment"></span>{{ pickerText }}
+              <span class="material-symbols-outlined chev" qaIcon="expand_more"></span></button>
             <div class="pk-menu" *ngIf="pickerOpen" role="listbox" aria-multiselectable="true">
               <button type="button" class="pk-i all" [class.on]="selected.size === 0" (click)="clearProjects()">
-                <span class="ck"><span class="material-symbols-outlined">check</span></span>All projects<small>{{ allProjects.length }}</small></button>
+                <span class="ck"><span class="material-symbols-outlined" qaIcon="check"></span></span>All projects<small>{{ allProjects.length }}</small></button>
               <button type="button" class="pk-i" *ngFor="let p of allProjects; trackBy: trackCode" role="option"
                       [class.on]="selected.has(p.code)" [attr.aria-selected]="selected.has(p.code)" (click)="toggleProject(p.code)">
-                <span class="ck"><span class="material-symbols-outlined">check</span></span>
+                <span class="ck"><span class="material-symbols-outlined" qaIcon="check"></span></span>
                 <span class="pn1"><b>{{ p.label }}</b><small>{{ p.name }}</small></span></button>
             </div>
           </div>
 
           <div class="wk">
             <button type="button" class="wbtn" (click)="step(-1)" [disabled]="!period || loading" aria-label="Previous week">
-              <span class="material-symbols-outlined">chevron_left</span></button>
+              <span class="material-symbols-outlined" qaIcon="chevron_left"></span></button>
             <div class="wpill" [attr.data-tip]="weekTip">
               <b>{{ weekTitle }}</b><span>{{ weekSub }}</span>
             </div>
             <button type="button" class="wbtn" (click)="step(1)" [disabled]="!canNext || loading" aria-label="Next week">
-              <span class="material-symbols-outlined">chevron_right</span></button>
+              <span class="material-symbols-outlined" qaIcon="chevron_right"></span></button>
           </div>
 
           <div class="dates">
@@ -141,12 +153,12 @@
           </div>
 
           <button type="button" class="btn" (click)="thisWeek()" [disabled]="isDefaultWeek || loading">
-            <span class="material-symbols-outlined">today</span>This week</button>
+            <span class="material-symbols-outlined" qaIcon="today"></span>This week</button>
         </div>
         <p class="muted bh-note">{{ scopeText }} · tap a card for the full picture</p>
         <div class="bh-r">
-          <span class="focus" *ngIf="lens"><span class="material-symbols-outlined">filter_alt</span>Ranked by {{ lensText }}
-            <button type="button" (click)="setLens(lens)" aria-label="Clear focus"><span class="material-symbols-outlined">close</span></button></span>
+          <span class="focus" *ngIf="lens"><span class="material-symbols-outlined" qaIcon="filter_alt"></span>Ranked by {{ lensText }}
+            <button type="button" (click)="setLens(lens)" aria-label="Clear focus"><span class="material-symbols-outlined" qaIcon="close"></span></button></span>
           <div class="seg" role="tablist" aria-label="Sort projects">
             <button type="button" role="tab" class="segb" *ngFor="let s of sorts" [class.on]="sortKey === s.key && !lens"
                     [attr.aria-selected]="sortKey === s.key && !lens" (click)="setSort(s.key)">{{ s.label }}</button>
@@ -165,7 +177,7 @@
             <span class="code">{{ r.label }}</span>
             <span class="rk"><i></i>{{ riskText(r) }}</span>
             <button type="button" class="pc-go" (click)="openProject(r); $event.stopPropagation()" [attr.aria-label]="'Open ' + r.label" title="Open the full picture">
-              <span class="material-symbols-outlined">open_in_new</span></button>
+              <span class="material-symbols-outlined" qaIcon="open_in_new"></span></button>
           </div>
           <h3 class="pc-n" [title]="r.name">{{ r.name }}</h3>
 
@@ -224,7 +236,7 @@
           <div class="pc-f" style="--s:3">
             <span class="nt"><i></i>{{ note(r) }}</span>
             <button type="button" class="gh" (click)="openProject(r, 1); $event.stopPropagation()" title="Open this project's NCRs">NCRs</button>
-            <button type="button" class="pri" (click)="openProject(r); $event.stopPropagation()">Full picture<span class="material-symbols-outlined">chevron_right</span></button>
+            <button type="button" class="pri" (click)="openProject(r); $event.stopPropagation()">Full picture<span class="material-symbols-outlined" qaIcon="chevron_right"></span></button>
           </div>
         </article>
       </div>
@@ -232,7 +244,7 @@
 
       <!-- every project on screen added up -->
       <div class="psum" *ngIf="rows.length">
-        <span class="ps-l"><span class="material-symbols-outlined">functions</span>All {{ rows.length }} project{{ rows.length === 1 ? '' : 's' }}</span>
+        <span class="ps-l"><span class="material-symbols-outlined" qaIcon="functions"></span>All {{ rows.length }} project{{ rows.length === 1 ? '' : 's' }}</span>
         <span class="ps o"><span class="mt">Observations</span>
           <button type="button" class="cn" [class.z]="!totals.obsOpen" (click)="openAll($event, 'OBS', 'OPEN', totals.obsOpen)" title="List the open observations"><b>{{ totals.obsOpen | number }}</b> open</button>
           <button type="button" class="cl" [class.z]="!totals.obsClosed" (click)="openAll($event, 'OBS', 'CLOSED', totals.obsClosed)" title="List the closed observations">{{ totals.obsClosed | number }} closed</button>
@@ -258,7 +270,7 @@
     <aside class="rail">
       <article class="card rs an" style="--d:160ms">
         <div class="rh">
-          <span class="ric" style="--c:var(--a4)"><span class="material-symbols-outlined">crisis_alert</span></span>
+          <span class="ric" style="--c:var(--a4)"><span class="material-symbols-outlined" qaIcon="crisis_alert"></span></span>
           <h2>Needs attention</h2>
           <span class="pill" [ngClass]="attention.length ? 'cr' : 'ok'" *ngIf="loaded">{{ attention.length ? attention.length + ' project' + (attention.length === 1 ? '' : 's') : 'all on track' }}</span>
         </div>
@@ -274,7 +286,7 @@
         </button>
 
         <div class="allok" *ngIf="loaded && !attention.length">
-          <span class="material-symbols-outlined">verified</span>
+          <span class="material-symbols-outlined" qaIcon="verified"></span>
           <div><b>Nothing needs attention</b><span>No open NCRs, no heavy backlog, no quiet week.</span></div>
         </div>
         <p class="muted pad" *ngIf="!loaded && !loadError">Loading…</p>
@@ -282,13 +294,13 @@
 
       <article class="card rs an" style="--d:210ms">
         <div class="rh">
-          <span class="ric" style="--c:var(--a5)"><span class="material-symbols-outlined">compare_arrows</span></span>
+          <span class="ric" style="--c:var(--a5)"><span class="material-symbols-outlined" qaIcon="compare_arrows"></span></span>
           <h2>This week vs last</h2>
         </div>
         <p class="muted sub2">{{ prevText }}</p>
         <div class="cm" *ngFor="let c of cmps; trackBy: trackCmp" [style.--cc]="c.color">
           <div class="cm-h">
-            <span class="material-symbols-outlined">{{ c.icon }}</span><b>{{ c.title }}</b>
+            <span class="material-symbols-outlined" [qaIcon]="c.icon"></span><b>{{ c.title }}</b>
             <span class="trend" [ngClass]="'t-' + c.trend">{{ c.deltaText }}</span>
           </div>
           <div class="cm-r"><span>This week</span><span class="cb"><i [style.width.%]="c.wNow"></i></span><button type="button" class="cmn" [class.z]="!c.now" (click)="openCmp($event, c, false)" title="List these records"><b [attr.data-cu]="c.now">{{ c.now }}</b></button></div>
@@ -312,9 +324,9 @@
         </div>
         <div class="seg big" role="tablist" aria-label="Group by">
           <button type="button" role="tab" class="segb" [class.on]="irView === 'dept'" [attr.aria-selected]="irView === 'dept'" (click)="setIrView('dept')">
-            <span class="material-symbols-outlined">account_tree</span>By department</button>
+            <span class="material-symbols-outlined" qaIcon="account_tree"></span>By department</button>
           <button type="button" role="tab" class="segb" [class.on]="irView === 'disc'" [attr.aria-selected]="irView === 'disc'" (click)="setIrView('disc')">
-            <span class="material-symbols-outlined">category</span>By discipline</button>
+            <span class="material-symbols-outlined" qaIcon="category"></span>By discipline</button>
         </div>
       </div>
     </div>
@@ -378,6 +390,23 @@
 
   <!-- the records behind a count, with the report of each -->
   <app-qaqc-drill *ngIf="drill" [spec]="drill" (closed)="closeDrill()"></app-qaqc-drill>
+
+  <!-- full-screen view: auto-scroll controls + an always-visible way out (the hero with the View button scrolls away) -->
+  <div class="kx" *ngIf="kiosk" role="toolbar" aria-label="Full screen controls">
+    <button type="button" class="kx-b" (click)="toggleAuto()" [attr.aria-pressed]="autoOn"
+            [title]="autoOn ? 'Pause the automatic scrolling' : 'Start the automatic scrolling'">
+      <span class="material-symbols-outlined" [qaIcon]="autoOn ? 'pause' : 'play_arrow'"></span><span>{{ autoOn ? 'Auto-scroll' : 'Paused' }}</span>
+    </button>
+    <label class="kx-s" title="Seconds on each screen">
+      <select (change)="setAutoSecs($any($event.target).value)" aria-label="Seconds on each screen">
+        <option *ngFor="let n of autoChoices" [value]="n" [selected]="n === autoSecs">{{ n }} s</option>
+      </select>
+    </label>
+    <button type="button" class="kx-b" (click)="exitKiosk()" title="Exit full screen (Esc)" aria-label="Exit full screen">
+      <span class="material-symbols-outlined" qaIcon="fullscreen_exit"></span><span>Exit</span>
+    </button>
+    <span class="kx-p" *ngFor="let t of [autoTick]" [hidden]="!autoOn" [style.animationDuration.s]="autoSecs"></span>
+  </div>
 
   <div class="tip" #tip></div>
 </div>

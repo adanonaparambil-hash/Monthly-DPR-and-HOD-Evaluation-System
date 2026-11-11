@@ -625,7 +625,8 @@
 @keyframes stIn{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:none}}
 @keyframes stFill{from{height:0}}
 @keyframes stWave{from{background-position-x:0}to{background-position-x:28px}}
-.qw .irc-t{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+/* two columns filled top-to-bottom: Code 1 / Code 2 / Code 3 on the left, Code R / Commented / Open on the right */
+.qw .irc-t{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:8px}
 .qw .st{--rc:var(--a1);--w:0;position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;gap:4px;min-width:0;
   padding:9px 10px 10px;border-radius:14px;border:1px solid color-mix(in srgb,var(--rc) 26%,var(--line2));
   background:color-mix(in srgb,var(--rc) 5%,var(--card));color:var(--ink);font:inherit;text-align:left;cursor:help;
@@ -801,3 +802,39 @@
   background-size:100% 4px;background-position:top left;background-repeat:no-repeat}
 .qw .board::before{display:none}
 .qw .pbar .pk-menu{z-index:60}
+
+/* small phones: the hero ring sits on top and its legend (dot + name + count chip) gets the full width below it,
+   otherwise the count chips are pushed past the edge of the glass panel */
+@media (max-width:520px){
+  .qw .qh-r{flex-wrap:wrap;justify-content:center}
+  .qw .hlg{flex:1 1 100%}
+}
+
+/* ── full-screen view (View button) ── */
+.qw .kx{position:fixed;top:12px;right:16px;z-index:90;display:flex;align-items:center;gap:6px;padding:5px;border-radius:14px;overflow:hidden;
+  border:1px solid rgba(15,23,42,.14);background:rgba(255,255,255,.94);color:#0f172a;box-shadow:0 8px 24px rgba(15,23,42,.18);
+  backdrop-filter:blur(6px);opacity:.6;transition:opacity .2s}
+.qw .kx:hover,.qw .kx:focus-within{opacity:1}
+.qw .kx-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:9px;border:0;background:transparent;color:inherit;
+  font:600 12.5px var(--fh);cursor:pointer}
+.qw .kx-b:hover{background:rgba(15,23,42,.07)}
+.qw .kx-b[aria-pressed=true]{background:rgba(5,150,105,.14);color:#047857}
+.qw .kx-b .material-symbols-outlined{font-size:16px}
+.qw .kx-s select{height:32px;border-radius:9px;border:1px solid rgba(15,23,42,.14);background:#fff;color:inherit;font:600 12.5px var(--fh);padding:0 6px;cursor:pointer}
+.qw .kx-p{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#10b981;transform-origin:left;animation:kxrun linear forwards}
+@keyframes kxrun{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+:host-context(.dark-theme) .qw .kx{background:rgba(30,41,59,.94);color:#f1f5f9;border-color:rgba(255,255,255,.18)}
+:host-context(.dark-theme) .qw .kx-b:hover{background:rgba(255,255,255,.1)}
+:host-context(.dark-theme) .qw .kx-s select{background:#0f172a;border-color:rgba(255,255,255,.2)}
+@media (prefers-reduced-motion:reduce){.qw .kx-p{animation:none;transform:none;opacity:.5}}
+/* the View button is for big screens; on phones / small tablets the menu stays */
+@media (max-width:768px){
+  .qw .kiosk-btn{display:none}
+}
+
+/* ── who may see which project: notice under the hero ── */
+.qw .alert.acc{margin:0 0 4px}
+.qw .alert.acc.lim{background:color-mix(in srgb,var(--brand) 9%,transparent);border-color:color-mix(in srgb,var(--brand) 28%,transparent);color:var(--brand);font-weight:600}
+.qw .alert.acc.none{background:color-mix(in srgb,#f59e0b 12%,transparent);border-color:color-mix(in srgb,#f59e0b 40%,transparent);color:#92400e;line-height:1.45}
+:host-context(.dark-theme) .qw .alert.acc.none{color:#fbbf24}
+.qw .alert.acc .material-symbols-outlined{font-size:18px;flex:none}

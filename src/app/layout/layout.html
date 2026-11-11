@@ -180,8 +180,8 @@
             <a class="sn-leaf" routerLink="/exit-form" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Exit Form' | t }}</span></a>
             <a class="sn-leaf" routerLink="/rejoining-form" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Rejoining Form' | t }}</span></a>
             <a class="sn-leaf" routerLink="/byod-form" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'BYOD Form' | t }}</span></a>
-            <a class="sn-leaf" *ngIf="showOtMenus" routerLink="/ot-request" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Staff OT Request' | t }}</span></a>
-            <a class="sn-leaf" *ngIf="showLeaveMenus" routerLink="/leave-application" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Leave Application' | t }}</span></a>
+            <a class="sn-leaf" *ngIf="showOtMenus && showOtRequestMenu" routerLink="/ot-request" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Staff OT Request' | t }}</span></a>
+            <a class="sn-leaf" *ngIf="showLeaveMenus && showLeaveApplicationMenu" routerLink="/leave-application" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Leave Application' | t }}</span></a>
           </div>
         </div>
 

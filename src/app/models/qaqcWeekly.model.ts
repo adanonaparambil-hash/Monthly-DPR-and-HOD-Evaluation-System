@@ -63,6 +63,8 @@ export interface QaqcWeeklyResult {
   projects:     QaqcWeeklyProject[];
   ir:           QaqcWeeklyIr[];
   irDiscipline: QaqcWeeklyIrDiscipline[];
+  /** What this user may see (QA/QC Project Access): ALL, LIMITED (only the projects assigned to them) or NONE (nothing assigned). */
+  accessMode?:  'ALL' | 'LIMITED' | 'NONE';
 }
 
 // ── Drill-down: the records behind one count (POST api/QAQC/GetQaqcDrill → SP_GET_QAQC_DRILL) ──

@@ -1,0 +1,372 @@
+<div class="qa">
+
+  @if (state === 'loading') {
+    <div class="qa-card qa-center"><app-crane-loader size="md" message="Checking your access"></app-crane-loader></div>
+  } @else if (state === 'denied' || state === 'error') {
+    <div class="qa-card qa-center qa-denied">
+      <span class="qa-denied-ic"><i class="fas" [class.fa-lock]="state === 'denied'" [class.fa-triangle-exclamation]="state === 'error'"></i></span>
+      <h2>{{ state === 'denied' ? 'QA/QC Project Access is restricted' : 'Could not open QA/QC Project Access' }}</h2>
+      <p>{{ state === 'denied' ? 'Ask an IT admin to grant you the “QA/QC Project Access” menu.' : 'Please refresh the page and try again.' }}</p>
+    </div>
+  } @else {
+
+  <!-- ═══════════ header ═══════════ -->
+  <section class="qa-head">
+    <span class="qa-head-ic"><i class="fas fa-user-lock"></i></span>
+    <div class="qa-head-tx">
+      <h2>QA/QC Project Access</h2>
+      <p>Choose which projects each person sees on the QA/QC dashboard</p>
+    </div>
+    <span class="qa-role" [class.ro]="!canEdit"><i class="fas" [class.fa-user-shield]="canEdit" [class.fa-eye]="!canEdit"></i>{{ canEdit ? 'Admin · can edit' : 'View only' }}</span>
+  </section>
+
+  <nav class="qa-tabs" role="tablist">
+    <button type="button" role="tab" [class.on]="tab === 'people'" [attr.aria-selected]="tab === 'people'" (click)="setTab('people')">
+      <i class="fas fa-users"></i><span>People</span><b>{{ users.length }}</b></button>
+    <button type="button" role="tab" [class.on]="tab === 'projects'" [attr.aria-selected]="tab === 'projects'" (click)="setTab('projects')">
+      <i class="fas fa-diagram-project"></i><span>Projects</span><b>{{ projects.length }}</b></button>
+    <button type="button" role="tab" [class.on]="tab === 'activity'" [attr.aria-selected]="tab === 'activity'" (click)="setTab('activity')">
+      <i class="fas fa-clock-rotate-left"></i><span>Activity</span></button>
+  </nav>
+
+  <!-- ═══════════ TAB: PEOPLE ═══════════ -->
+  @if (tab === 'people') {
+    <!-- summary tiles: click one to filter the list below -->
+    <div class="qa-stats" role="group" aria-label="Summary">
+      <button type="button" class="qa-stat" style="--tone: var(--brand)" [class.on]="filter === 'all'" (click)="filter = 'all'">
+        <i class="fas fa-users"></i><div><b>{{ counts.all }}</b><span>People</span></div></button>
+      <button type="button" class="qa-stat" style="--tone: var(--violet)" [class.on]="filter === 'every'" (click)="filter = 'every'">
+        <i class="fas fa-globe"></i><div><b>{{ counts.every }}</b><span>See all projects</span></div></button>
+      <button type="button" class="qa-stat" style="--tone: var(--blue)" [class.on]="filter === 'limited'" (click)="filter = 'limited'">
+        <i class="fas fa-diagram-project"></i><div><b>{{ counts.limited }}</b><span>See only their projects</span></div></button>
+      <button type="button" class="qa-stat" [style.--tone]="attention > 0 ? 'var(--amber)' : 'var(--mute2)'" [class.on]="isAttentionOn()" (click)="setAttention()">
+        <i class="fas" [ngClass]="attention > 0 ? 'fa-triangle-exclamation' : 'fa-circle-check'"></i>
+        <div><b>{{ attention }}</b><span>{{ attention > 0 ? 'Need attention' : 'All set' }}</span></div></button>
+    </div>
+
+    <section class="qa-card">
+      <div class="qa-bar wrap qa-sticky">
+        <label class="qa-search"><i class="fas fa-magnifying-glass"></i>
+          <input type="text" [(ngModel)]="peopleQuery" placeholder="Search name, ID or department…" autocomplete="off"></label>
+        <div class="qa-seg" role="group" aria-label="Filter people">
+          @for (f of filterTabs; track f.key) {
+            <button type="button" [class.on]="filter === f.key" (click)="filter = f.key">{{ f.label }}<b>{{ counts[f.key] }}</b></button>
+          }
+        </div>
+        <label class="qa-select sort" title="Sort the list"><i class="fas fa-arrow-down-wide-short"></i>
+          <select [(ngModel)]="sortKey" aria-label="Sort the list">
+            @for (o of sortOptions; track o.key) { <option [value]="o.key">{{ o.label }}</option> }
+          </select></label>
+        <span class="qa-grow"></span>
+        <button type="button" class="qa-btn ghost" (click)="loadUsers(); loadProjects()" [disabled]="usersLoading" title="Reload">
+          <i class="fas fa-rotate-right" [class.fa-spin]="usersLoading"></i></button>
+        @if (canEdit) { <button type="button" class="qa-btn pri" (click)="openManage(null)"><i class="fas fa-user-plus"></i>Add person</button> }
+      </div>
+
+      <div class="qa-legend" aria-label="How access works">
+        <span><i class="fas fa-diagram-project" style="color: var(--blue); background: var(--blue-t)"></i><em>Everyone sees <b>only the projects assigned to them</b></em></span>
+        <span><i class="fas fa-globe" style="color: var(--violet); background: var(--violet-t)"></i><em><b>All projects</b> people see every project</em></span>
+        <span><i class="fas fa-eye-slash" style="color: var(--red); background: var(--red-t)"></i><em>Menu but no project = sees <b>nothing</b></em></span>
+      </div>
+
+      <div class="qa-list-h">{{ filteredUsers.length }} {{ filteredUsers.length === 1 ? 'person' : 'people' }}</div>
+      @if (usersLoading && !users.length) {
+        <div class="qa-center pad"><app-crane-loader size="md" message="Loading people"></app-crane-loader></div>
+      } @else if (!filteredUsers.length) {
+        <div class="qa-empty sm"><i class="fas fa-user-slash"></i><b>{{ users.length ? 'No one matches the filter' : 'Nobody is set up yet' }}</b></div>
+      } @else {
+        <div class="qa-users-list">
+          @for (u of filteredUsers; track trackUser($index, u)) {
+            @let c = chip(u);
+            <div class="qa-urow" [ngClass]="'s-' + c.cls" [class.gone]="isGone(u.status)">
+              <span class="qa-av" [ngClass]="'t' + avatarTone(u.userId)">{{ initials(u.employeeName || u.userId) }}
+                @if (isLeave(u.status)) { <i class="qa-av-dot" title="On leave"></i> }</span>
+              <div class="qa-name">
+                <b>{{ tc(u.employeeName) || u.userId }}
+                  @if (isGone(u.status)) { <span class="qa-tag off">{{ u.status ? tc(u.status) : 'Unknown ID' }}</span> }
+                  @if (isLeave(u.status)) { <span class="qa-tag leave">On leave</span> }</b>
+                <small>
+                  <span class="qa-id">{{ u.userId }}</span>
+                  @if (u.department) { <span class="qa-dept">{{ tc(u.department) }}</span> }
+                  @if (u.since) { <span class="qa-since"><i class="far fa-calendar"></i>since {{ fmtDate(u.since) }}</span> }
+                </small>
+              </div>
+              <div class="qa-tags">
+                @if (u.hasMenu !== 'Y') { <span class="qa-tag nomenu" title="Cannot open the QA/QC dashboard yet. Open Manage and save: the dashboard menu is given automatically."><i class="fas fa-lock"></i>No dashboard menu</span> }
+                <span class="qa-chip-s" [ngClass]="'c-' + c.cls"><i class="fas" [ngClass]="c.icon"></i>{{ c.text }}</span>
+              </div>
+              <button type="button" class="qa-btn sm" (click)="openManage(u)"><i class="fas" [ngClass]="canEdit ? 'fa-sliders' : 'fa-eye'"></i>{{ canEdit ? 'Manage' : 'View' }}</button>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ═══════════ TAB: PROJECTS ═══════════ -->
+  @if (tab === 'projects') {
+    <div class="qa-split">
+      <section class="qa-card qa-plist">
+        <div class="qa-bar">
+          <div class="qa-pick" (click)="$event.stopPropagation()">
+            <label class="qa-search"><i class="fas fa-plus"></i>
+              <input type="text" [(ngModel)]="newProjQuery" (focus)="newProjDdOpen = true" (ngModelChange)="onNewProjSearch($event)"
+                     placeholder="Set up another project…" autocomplete="off"></label>
+            @if (newProjDdOpen && newProjQuery.trim()) {
+              <div class="qa-dd">
+                @if (newProjBusy) { <div class="qa-dd-empty"><i class="fas fa-spinner fa-spin"></i> Searching…</div> }
+                @for (p of newProjResults; track p.projectCode) {
+                  <button type="button" (click)="chooseNewProject(p)">
+                    <span><b>{{ p.projectLabel || p.projectCode }}</b> <em>{{ p.projectName }}</em></span>
+                    @if (p.isConfigured === 'Y') { <small>{{ p.userCount }} set</small> }
+                  </button>
+                } @empty { @if (!newProjBusy) { <div class="qa-dd-empty">No project matches</div> } }
+              </div>
+            }
+          </div>
+        </div>
+        @if (projLoading && !projectList.length) {
+          <div class="qa-center pad"><app-crane-loader size="md" message="Loading projects"></app-crane-loader></div>
+        } @else if (!projectList.length) {
+          <div class="qa-empty sm"><i class="fas fa-diagram-project"></i><b>No project is set up yet</b><small>Search above to start with one.</small></div>
+        } @else {
+          <div class="qa-prows">
+            @for (p of projectList; track trackProject($index, p)) {
+              <button type="button" class="qa-prow" [class.on]="sel?.projectCode === p.projectCode" (click)="pickProject(p)">
+                <span class="qa-prow-tx"><b>{{ p.projectLabel || p.projectCode }}</b><small>{{ p.projectName }}</small></span>
+                <span class="qa-prow-n" title="People assigned to this project">{{ p.userCount }}</span>
+              </button>
+            }
+          </div>
+        }
+        <div class="qa-note-all"><i class="fas fa-globe"></i>
+          <span><b>{{ allUsersCount }}</b> {{ allUsersCount === 1 ? 'person has' : 'people have' }} <b>All projects</b> and see every project, so they are not listed here.</span></div>
+      </section>
+
+      <section class="qa-card qa-pdetail">
+        @if (!sel) {
+          <div class="qa-empty"><i class="fas fa-diagram-project"></i><b>Choose a project</b><small>See who can see it, add people or remove them.</small></div>
+        } @else {
+          <div class="qa-who">
+            <span class="qa-pic"><i class="fas fa-building"></i></span>
+            <div><b>{{ sel.projectLabel || sel.projectCode }}</b><small>{{ sel.projectName }} · code {{ sel.projectCode }}</small></div>
+          </div>
+
+          @if (canEdit) {
+            <div class="qa-grant">
+              <div class="qa-grant-h"><i class="fas fa-user-plus"></i>Give <b>{{ sel.projectLabel || sel.projectCode }}</b> to…</div>
+              <div class="qa-pick" (click)="$event.stopPropagation()">
+                <label class="qa-search lg"><i class="fas fa-user"></i>
+                  <input type="text" [(ngModel)]="addQuery" (focus)="addDdOpen = true" (ngModelChange)="addDdOpen = true"
+                         placeholder="Search employees to add…" autocomplete="off"></label>
+                @if (addDdOpen && addQuery.trim()) {
+                  <div class="qa-dd">
+                    @for (e of matches(addQuery, existingIds); track e.idValue) {
+                      <button type="button" (click)="queueAdd(e)"><span>{{ tc(e.description) }}</span><small>{{ e.idValue }}</small></button>
+                    } @empty { <div class="qa-dd-empty">No one else matches</div> }
+                  </div>
+                }
+              </div>
+              @if (addList.length) {
+                <div class="qa-chips">
+                  @for (a of addList; track a.idValue) {
+                    <span class="qa-chip">{{ tc(a.description) }} <small>{{ a.idValue }}</small><button type="button" (click)="unqueue(a)" aria-label="Remove">×</button></span>
+                  }
+                </div>
+                <div class="qa-grant-f">
+                  <span class="qa-grow"></span>
+                  <button type="button" class="qa-btn pri" (click)="addQueued()" [disabled]="adding">
+                    @if (adding) { <i class="fas fa-spinner fa-spin"></i>Adding… } @else { <i class="fas fa-check"></i>Add {{ addList.length }} to this project }
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="qa-bar wrap slim">
+            <div class="qa-list-h inline">{{ explicitCount }} {{ explicitCount === 1 ? 'person' : 'people' }} assigned@if (viaAllCount) { <span> · {{ viaAllCount }} see it via All projects</span> }</div>
+            <span class="qa-grow"></span>
+            <label class="qa-search"><i class="fas fa-magnifying-glass"></i>
+              <input type="text" [(ngModel)]="projUserQuery" placeholder="Filter people…" autocomplete="off"></label>
+          </div>
+          @if (projUsersLoading) {
+            <div class="qa-center pad"><app-crane-loader size="md" message="Loading people"></app-crane-loader></div>
+          } @else if (!filteredProjUsers.length) {
+            <div class="qa-empty sm"><i class="fas fa-user-slash"></i><b>{{ projUsers.length ? 'No one matches the filter' : 'Nobody sees this project yet' }}</b></div>
+          } @else {
+            <div class="qa-users-list">
+              @for (u of filteredProjUsers; track trackUser($index, u)) {
+                <div class="qa-urow" [class.busy]="busyUser === u.userId" [class.via]="u.viaAll === 'Y'" [class.gone]="isGone(u.status)">
+                  <span class="qa-av">{{ initials(u.employeeName || u.userId) }}</span>
+                  <div class="qa-name">
+                    <b>{{ tc(u.employeeName) || u.userId }}
+                      @if (isGone(u.status)) { <span class="qa-tag off">{{ u.status ? tc(u.status) : 'Unknown ID' }}</span> }</b>
+                    <small>{{ u.userId }}@if (u.department) { · {{ tc(u.department) }} }@if (u.grantedOn) { · since {{ fmtDate(u.grantedOn) }} }</small>
+                  </div>
+                  <div class="qa-tags">
+                    @if (u.hasMenu !== 'Y') { <span class="qa-tag nomenu" title="Cannot open the QA/QC dashboard yet"><i class="fas fa-lock"></i>No dashboard menu</span> }
+                    @if (u.viaAll === 'Y') { <span class="qa-chip-s c-via"><i class="fas fa-globe"></i>via All projects</span> }
+                  </div>
+                  @if (canEdit && u.viaAll !== 'Y') {
+                    <button type="button" class="qa-ib danger" (click)="removeUser(u)" [disabled]="!!busyUser" title="Remove from this project"><i class="fas fa-user-minus"></i></button>
+                  }
+                </div>
+              }
+            </div>
+          }
+        }
+      </section>
+    </div>
+  }
+
+  <!-- ═══════════ TAB: ACTIVITY ═══════════ -->
+  @if (tab === 'activity') {
+    <section class="qa-card">
+      <div class="qa-bar wrap">
+        <div class="qa-seg">
+          @for (a of [['ALL','All'],['ADD','Added'],['REMOVE','Removed'],['ALL_','All projects'],['MENU_GRANT','Menu'],['SEED','Loaded']]; track a[0]) {
+            <button type="button" [class.on]="auditAction === a[0]" (click)="auditAction = a[0]">{{ a[1] }}</button>
+          }
+        </div>
+        <label class="qa-search"><i class="fas fa-magnifying-glass"></i>
+          <input type="text" [(ngModel)]="auditQuery" placeholder="Search person, project, admin…" autocomplete="off"></label>
+        <span class="qa-grow"></span>
+        <button type="button" class="qa-btn ghost" (click)="loadAudit()" [disabled]="auditLoading" title="Reload"><i class="fas fa-rotate-right" [class.fa-spin]="auditLoading"></i></button>
+      </div>
+      @if (auditLoading && !audit.length) {
+        <div class="qa-center pad"><app-crane-loader size="md" message="Loading activity"></app-crane-loader></div>
+      } @else if (!filteredAudit.length) {
+        <div class="qa-empty"><i class="fas fa-clock-rotate-left"></i><b>No activity yet</b><small>Every change to who sees which project is recorded here.</small></div>
+      } @else {
+        <div class="qa-log">
+          @for (a of filteredAudit; track a.auditId) {
+            <div class="qa-log-row">
+              <span class="qa-log-ic" [class]="'qa-log-ic a-' + a.action.toLowerCase()"><i class="fas" [ngClass]="actionIcon(a.action)"></i></span>
+              <div class="qa-log-tx">
+                <b>{{ actionLabel(a.action) }}</b>
+                <span>@if (a.userId) { {{ tc(a.userName) || a.userId }} <small>({{ a.userId }})</small> }@if (a.projectCode) { <em class="qa-pcode">{{ a.projectCode }}</em> }</span>
+                @if (a.details) { <small class="qa-log-d">{{ a.details }}</small> }
+              </div>
+              <div class="qa-log-by"><span>{{ tc(a.actorName) || a.actor }}</span><small>{{ fmtDate(a.actionOn, true) }}</small></div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ═══════════ manage panel ═══════════ -->
+  @if (panel) {
+    <div class="qa-scrim" (click)="closePanel()"></div>
+    <aside class="qa-drawer" role="dialog" aria-modal="true" aria-labelledby="qa-panel-t">
+      <div class="qa-drawer-h">
+        <span class="qa-head-ic sm"><i class="fas" [class.fa-user-plus]="panel.isNew" [class.fa-user-gear]="!panel.isNew"></i></span>
+        <h2 id="qa-panel-t">{{ panel.isNew ? 'Add person' : (canEdit ? 'Manage project access' : 'Project access') }}</h2>
+        <button type="button" class="qa-ib" (click)="closePanel()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+      </div>
+
+      <div class="qa-drawer-b">
+        @if (!panel.userId) {
+          <div class="qa-f">
+            <span>Choose the person</span>
+            <div class="qa-pick" (click)="$event.stopPropagation()">
+              <label class="qa-search lg"><i class="fas fa-user"></i>
+                <input type="text" [(ngModel)]="empQuery" (focus)="empDdOpen = true" (ngModelChange)="empDdOpen = true"
+                       placeholder="Search by name or ID…" autocomplete="off"></label>
+              @if (empDdOpen && empQuery.trim()) {
+                <div class="qa-dd">
+                  @for (e of matches(empQuery); track e.idValue) {
+                    <button type="button" (click)="pickEmployee(e)"><span>{{ tc(e.description) }}</span><small>{{ e.idValue }}</small></button>
+                  } @empty { <div class="qa-dd-empty">No one matches</div> }
+                </div>
+              }
+            </div>
+            <small class="qa-hint">The list holds every employee. Once chosen you can set their projects.</small>
+          </div>
+        } @else {
+          <div class="qa-who flat">
+            <span class="qa-av">{{ initials(panel.name) }}</span>
+            <div>
+              <b>{{ panel.name }}</b>
+              <small>{{ panel.userId }}@if (panel.department) { · {{ tc(panel.department) }} }@if (panel.designation) { · {{ tc(panel.designation) }} }</small>
+            </div>
+            @if (dirty) { <span class="qa-tag warn"><i class="fas fa-circle"></i>Unsaved changes</span> }
+          </div>
+
+          @if (isGone(panel.status)) {
+            <div class="qa-note warn"><i class="fas fa-triangle-exclamation"></i>
+              {{ panel.status ? 'This person is marked ' + tc(panel.status) + ', so they cannot sign in.' : 'This ID is not in the employee table, so nobody can sign in with it.' }}</div>
+          }
+          @if (!panel.hasMenu) {
+            <div class="qa-note"><i class="fas fa-lock"></i>
+              They do not hold the QA/QC dashboard menu yet. The projects below take effect once the menu is granted in Menu Management.</div>
+          }
+
+          @if (panel.loading) {
+            <div class="qa-center pad"><app-crane-loader size="md" message="Loading access"></app-crane-loader></div>
+          } @else {
+            <div class="qa-allcard" [class.on]="panel.isAll">
+              <div class="qa-allcard-tx">
+                <b><i class="fas fa-globe"></i>See ALL projects</b>
+                <small>{{ panel.isAll ? 'Every project on the dashboard, including projects added later.' : 'Off: only the projects chosen below.' }}</small>
+              </div>
+              <button type="button" class="qa-switch" [class.on]="panel.isAll" (click)="toggleAll()" [disabled]="!canEdit"
+                      role="switch" [attr.aria-checked]="panel.isAll" aria-label="See all projects"><i></i></button>
+            </div>
+
+            <div class="qa-sec" [class.dim]="panel.isAll">
+              <div class="qa-sec-h">
+                <b>Assigned projects</b><span class="qa-count">{{ panel.projects.length }}</span>
+                @if (panel.isAll) { <small>kept, but not needed while “All projects” is on</small> }
+              </div>
+
+              @if (canEdit) {
+                <div class="qa-pick" (click)="$event.stopPropagation()">
+                  <label class="qa-search lg"><i class="fas fa-plus"></i>
+                    <input type="text" [(ngModel)]="pQuery" (focus)="pDdOpen = true" (ngModelChange)="onPanelSearch($event)"
+                           placeholder="Add a project — type a code or name…" autocomplete="off"></label>
+                  @if (pDdOpen) {
+                    <div class="qa-dd">
+                      @if (pBusy) { <div class="qa-dd-empty"><i class="fas fa-spinner fa-spin"></i> Searching…</div> }
+                      @if (!pQuery.trim() && panelOptions.length) { <div class="qa-dd-h">Projects already in use</div> }
+                      @for (p of panelOptions; track p.projectCode) {
+                        <button type="button" (click)="addPanelProject(p)">
+                          <span><b>{{ p.projectLabel || p.projectCode }}</b> <em>{{ p.projectName }}</em></span>
+                        </button>
+                      } @empty { @if (!pBusy) { <div class="qa-dd-empty">{{ pQuery.trim() ? 'No project matches' : 'Type to search the project list' }}</div> } }
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (panel.projects.length) {
+                <div class="qa-chips big">
+                  @for (p of panel.projects; track p.projectCode) {
+                    <span class="qa-chip proj" [title]="p.projectName || p.projectCode"><b>{{ p.projectLabel || p.projectCode }}</b>
+                      @if (canEdit) { <button type="button" (click)="removePanelProject(p.projectCode)" [attr.aria-label]="'Remove ' + (p.projectLabel || p.projectCode)">×</button> }
+                    </span>
+                  }
+                </div>
+              } @else {
+                <div class="qa-none" [class.warn]="!panel.isAll && panel.hasMenu">
+                  <i class="fas fa-eye-slash"></i>
+                  <span>{{ panel.isAll ? 'No specific project chosen.' : (panel.hasMenu ? panel.name + ' will see nothing on the dashboard.' : 'No project chosen yet.') }}</span>
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      @if (canEdit) {
+        <div class="qa-drawer-f">
+          <button type="button" class="qa-btn ghost" (click)="closePanel()">Cancel</button>
+          <button type="button" class="qa-btn pri" (click)="savePanel()" [disabled]="!dirty || panel.saving">
+            @if (panel.saving) { <i class="fas fa-spinner fa-spin"></i>Saving… } @else { <i class="fas fa-check"></i>Save access }
+          </button>
+        </div>
+      }
+    </aside>
+  }
+  }
+</div>

@@ -4,6 +4,7 @@ import { Subscription } from 'rxjs';
 import { Api } from '../services/api';
 import { QaqcDrillKind, QaqcWeeklyIr, QaqcWeeklyIrDiscipline, QaqcWeeklyPeriod, QaqcWeeklyProject, QaqcWeeklyResult } from '../models/qaqcWeekly.model';
 import { DrillSpec, QaqcDrillComponent } from './drill/qaqc-drill.component';
+import { QaIconDirective } from './qa-icon.directive';
 import { bindTooltip, escHtml, fmtNum, reduceMotion, setupReveal } from '../utils/dash-fx';
 
 // ── view models ──────────────────────────────────────────────────────────────
@@ -75,7 +76,7 @@ const DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 @Component({
   selector: 'app-qaqc-weekly-dashboard',
   standalone: true,
-  imports: [CommonModule, QaqcDrillComponent],
+  imports: [CommonModule, QaqcDrillComponent, QaIconDirective],
   templateUrl: './qaqc-weekly-dashboard.component.html',
   styleUrls: ['../styles/dpr-dash.css', './qaqc-weekly-dashboard.component.css']
 })
@@ -87,6 +88,8 @@ export class QaqcWeeklyDashboardComponent implements OnInit, AfterViewInit, OnDe
   loading = true;
   loaded = false;
   loadError: string | null = null;
+  /** ALL = every project; LIMITED = only the projects assigned to this user; NONE = nothing assigned yet (set by the server). */
+  accessMode: 'ALL' | 'LIMITED' | 'NONE' = 'ALL';
   updatedText = '';
 
   period: QaqcWeeklyPeriod | null = null;
@@ -207,6 +210,7 @@ export class QaqcWeeklyDashboardComponent implements OnInit, AfterViewInit, OnDe
   }
 
   ngOnDestroy(): void {
+    this.exitKiosk();
     this.destroyed = true;
     this.countCancel?.();
     this.fxCleanup.forEach(fn => fn());
@@ -224,7 +228,107 @@ export class QaqcWeeklyDashboardComponent implements OnInit, AfterViewInit, OnDe
   }
 
   @HostListener('document:keydown.escape')
-  onEsc(): void { this.pickerOpen = false; }
+  onEsc(): void {
+    if (this.pickerOpen) { this.pickerOpen = false; return; }
+    // real browser fullscreen is left by Esc itself (see fsHandler); this covers the windowed fallback
+    if (this.kiosk && !this.drill && !document.fullscreenElement) { this.exitKiosk(); }
+  }
+
+  // ══ full-screen view ══════════════════════════════════════════════════════
+  // Same idea as the Purchase Dashboard 'View': the sidebar, the top header and the chat button are hidden (body.qa-kiosk,
+  // rules in styles.css) and the browser goes real full screen, so a big screen / TV shows only the dashboard.
+  kiosk = false;
+  private fsHandler = () => { if (!document.fullscreenElement && this.kiosk) { this.exitKiosk(false); } };
+
+  toggleKiosk(): void { if (this.kiosk) { this.exitKiosk(); } else { this.enterKiosk(); } }
+
+  private enterKiosk(): void {
+    if (this.kiosk) { return; }
+    this.kiosk = true;
+    document.body.classList.add('qa-kiosk');
+    document.addEventListener('fullscreenchange', this.fsHandler);
+    // must run inside the click; if the browser refuses, the dashboard still works (just not full screen)
+    document.documentElement.requestFullscreen?.().catch(() => { /* windowed fallback */ });
+    this.startAuto();
+  }
+
+  exitKiosk(leaveFullscreen = true): void {
+    if (!this.kiosk) { return; }
+    this.kiosk = false;
+    this.stopAuto();
+    document.body.classList.remove('qa-kiosk');
+    document.removeEventListener('fullscreenchange', this.fsHandler);
+    if (leaveFullscreen && document.fullscreenElement) { document.exitFullscreen?.().catch(() => {}); }
+  }
+
+  // ── auto-scroll in the full-screen view ────────────────────────────────────
+  // A wall screen / TV has nobody to scroll. Every autoSecs seconds the page moves down by about one screen, waits at the
+  // bottom for one more turn, then goes back to the top and starts again. Anyone using the mouse wheel, touch, keys or a click
+  // takes over: it pauses for 30 s after the last action. It also waits while a records window or the project list is open.
+  // Pause / Play and the seconds are on the bar at the top right.
+  autoOn = true;
+  autoSecs = 12;
+  readonly autoChoices = [8, 12, 20, 30];
+  autoTick = 0;                       // changes on every turn: restarts the little countdown bar
+  private autoTimer: any = null;
+  private lastUser = 0;
+  private readonly userHandler = () => { this.lastUser = Date.now(); };
+  private readonly userEvents = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+
+  private startAuto(): void {
+    this.stopAuto();
+    try { const v = Number(localStorage.getItem('qaqc_auto_secs')); if (this.autoChoices.includes(v)) { this.autoSecs = v; } } catch { /* storage blocked */ }
+    this.lastUser = 0;
+    this.zone.runOutsideAngular(() => {
+      this.userEvents.forEach(e => document.addEventListener(e, this.userHandler, { passive: true, capture: true }));
+      this.autoTimer = setInterval(() => this.autoStep(), this.autoSecs * 1000);
+    });
+    this.autoTick++;
+    setTimeout(() => this.scrollTo(0), 50);       // always begin at the top
+  }
+
+  private stopAuto(): void {
+    if (this.autoTimer) { clearInterval(this.autoTimer); this.autoTimer = null; }
+    this.userEvents.forEach(e => document.removeEventListener(e, this.userHandler, true));
+  }
+
+  toggleAuto(): void {
+    this.autoOn = !this.autoOn;
+    if (this.autoOn) { this.startAuto(); }
+    else { this.stopAuto(); }
+  }
+
+  setAutoSecs(v: string): void {
+    const n = Number(v);
+    if (!this.autoChoices.includes(n)) { return; }
+    this.autoSecs = n;
+    try { localStorage.setItem('qaqc_auto_secs', String(n)); } catch { /* storage blocked */ }
+    if (this.kiosk && this.autoOn) { this.startAuto(); }
+  }
+
+  /** the element that scrolls: the main content area (desktop), or the page itself */
+  private scroller(): HTMLElement | null {
+    const c = this.el.nativeElement.closest('.content') as HTMLElement | null;
+    if (c && c.scrollHeight > c.clientHeight + 2) { return c; }
+    return document.scrollingElement as HTMLElement | null;
+  }
+
+  private scrollTo(top: number): void {
+    const s = this.scroller(); if (!s) { return; }
+    s.scrollTo({ top, behavior: reduceMotion() ? 'auto' : 'smooth' });
+  }
+
+  private autoStep(): void {
+    this.zone.run(() => { this.autoTick++; });
+    if (!this.kiosk || !this.autoOn || this.drill || this.pickerOpen) { return; }
+    if (Date.now() - this.lastUser < 30000) { return; }            // somebody is using the page
+    const s = this.scroller(); if (!s) { return; }
+    const view = s === document.scrollingElement ? window.innerHeight : s.clientHeight;
+    const max = s.scrollHeight - view;
+    if (max <= 4) { return; }                                       // everything already fits
+    const atEnd = s.scrollTop >= max - 4;
+    this.scrollTo(atEnd ? 0 : Math.min(s.scrollTop + Math.max(view - 90, view * 0.6), max));
+  }
 
   // ══ template helpers ══════════════════════════════════════════════════════
 
@@ -527,6 +631,7 @@ export class QaqcWeeklyDashboardComponent implements OnInit, AfterViewInit, OnDe
 
   private apply(d: QaqcWeeklyResult, replay: boolean): void {
     this.period = d.period;
+    this.accessMode = d.accessMode ?? 'ALL';
     this.projects = d.projects ?? [];
     this.ir = d.ir ?? [];
     this.irDisc = d.irDiscipline ?? [];

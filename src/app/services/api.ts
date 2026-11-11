@@ -566,6 +566,17 @@ export class Api {
   }
   menuAdminAuditLog(maxRows = 300): Observable<any> { return this.http.get(`${this.apiUrl}/MenuAdmin/AuditLog?maxRows=${maxRows}`); }
 
+  // ── IT Admin → QA/QC Project Access (which projects each person sees on the QA/QC dashboard; the acting user comes from the token) ──
+  qaqcAccessRights(): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/Rights`); }
+  qaqcAccessUsers(): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/Users`); }
+  qaqcAccessProjects(search = ''): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/Projects?search=${encodeURIComponent(search)}`); }
+  qaqcAccessProjectUsers(projectCode: string): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/ProjectUsers?projectCode=${encodeURIComponent(projectCode)}`); }
+  qaqcAccessUserAccess(userId: string): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/UserAccess?userId=${encodeURIComponent(userId)}`); }
+  qaqcAccessAddProjectUsers(body: { projectCode: string; userIds: string[] }): Observable<any> { return this.http.post(`${this.apiUrl}/QaqcAccess/AddProjectUsers`, body); }
+  qaqcAccessRemoveProjectUser(body: { projectCode: string; userId: string }): Observable<any> { return this.http.post(`${this.apiUrl}/QaqcAccess/RemoveProjectUser`, body); }
+  qaqcAccessSaveUserAccess(body: { userId: string; isAll: string; projectCodes: string[] }): Observable<any> { return this.http.post(`${this.apiUrl}/QaqcAccess/SaveUserAccess`, body); }
+  qaqcAccessAuditLog(maxRows = 300): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/AuditLog?maxRows=${maxRows}`); }
+
   /** Whole-company workforce numbers (PKG_COMMON_LOOKUPS.SP_GET_WORKFORCE_INSIGHTS) — Employee Master calls it once on open. */
   getWorkforceInsights(): Observable<any> {
     return this.http.get(`${this.apiUrl}/General/GetWorkforceInsights`);

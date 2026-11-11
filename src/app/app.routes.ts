@@ -91,6 +91,7 @@ export const routes: Routes = [
       { path: 'leave-application',   loadComponent: () => import('./leave-application/leave-application.component').then(m => m.LeaveApplicationComponent) },
       { path: 'employee-directory',  loadComponent: () => import('./employee-directory/employee-directory.component').then(m => m.EmployeeDirectoryComponent) },
       { path: 'menu-management',     loadComponent: () => import('./menu-management/menu-management.component').then(m => m.MenuManagementComponent) },
+      { path: 'qaqc-access',         loadComponent: () => import('./qaqc-access/qaqc-access.component').then(m => m.QaqcAccessComponent) },
       { path: 'byod-form',           loadComponent: () => import('./byod-form/byod-form.component').then(m => m.ByodFormComponent) },
       { path: 'ot-request',          loadComponent: () => import('./ot-request/ot-request.component').then(m => m.OtRequestComponent) },
       { path: 'ot-approvals',        loadComponent: () => import('./ot-approvals/ot-approvals.component').then(m => m.OtApprovalsComponent) },

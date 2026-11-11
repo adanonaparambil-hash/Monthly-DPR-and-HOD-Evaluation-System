@@ -1182,6 +1182,15 @@ body.pd-kiosk .sidebar { display: none !important; }
 body.pd-kiosk .header { display: none !important; }
 body.pd-kiosk .content { margin: 0 !important; padding: 0 !important; width: 100% !important; max-width: 100% !important; }
 
+/* ══ QA/QC Dashboard full-screen view (View button) — same treatment as the Purchase Dashboard: the sidebar, the top
+      header and the floating chat button are removed from the layout, and the main area takes the whole width. ══ */
+body.qa-kiosk .sidebar { display: none !important; }
+body.qa-kiosk .header { display: none !important; }
+body.qa-kiosk app-chat,
+body.qa-kiosk app-ai-assistant { display: none !important; }
+body.qa-kiosk .main-area { margin-left: 0 !important; width: 100% !important; }
+body.qa-kiosk .content { margin: 0 !important; width: 100% !important; max-width: 100% !important; padding: 14px 18px !important; }
+
 /* ══ AI Insight modal open — hide the app top header so the modal header is
       fully visible (the page wrapper's stacking context caps the overlay's
       z-index below the header's 1001), and freeze the page behind ══ */

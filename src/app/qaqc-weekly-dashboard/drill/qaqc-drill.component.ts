@@ -4,6 +4,7 @@ import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Observable, Subscription } from 'rxjs';
 import { Api } from '../../services/api';
 import { QaqcDrillKind, QaqcDrillRequest, QaqcDrillResult, QaqcDrillRow } from '../../models/qaqcWeekly.model';
+import { QaIconDirective } from '../qa-icon.directive';
 
 /** One filter inside a tab: "Open 76", "Closed this week 2" … (count null = not known yet). */
 export interface DrillView { metric: string; label: string; count: number | null; }
@@ -51,7 +52,7 @@ type SortKey = keyof QaqcDrillRow;
 @Component({
   selector: 'app-qaqc-drill',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, QaIconDirective],
   templateUrl: './qaqc-drill.component.html',
   styleUrls: ['../../styles/dpr-dash.css', './qaqc-drill.component.css']
 })
