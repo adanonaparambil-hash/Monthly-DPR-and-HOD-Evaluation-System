@@ -73,13 +73,13 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
   isApprovalsMenuOpen = false;
   isPastReportsMenuOpen = false;
   /** Leave module menu items (Leave Approvals, Leave Application Report, Leave Application).
-   *  HIDDEN for now (2026-11-05): set true to show all three again — the pages and routes stay either way. */
+   *  HIDDEN (2026-11-14): set true to show all three again — the pages and routes stay either way. */
   readonly showLeaveMenus = false;
-  /** Staff OT Request (Form Services) and Staff OT Approvals (Approvals) — HIDDEN for now (2026-11-05); set true to show. NOTE: both pages still run on in-memory sample data
-   *  (no API behind them yet), so nothing entered there is saved. Set false to hide both again; pages and routes stay either way. */
+  /** Staff OT Request (Form Services) and Staff OT Approvals (Approvals) — HIDDEN (2026-11-14); set true to show. NOTE: both pages still run on in-memory sample data
+   *  (no API behind them yet), so nothing entered there is saved. Pages and routes stay either way. */
   readonly showOtMenus = false;
-  /** Temporarily HIDDEN (2026-11-05): the two entry links Leave Application and Staff OT Request in Form Services.
-   *  Set a flag to true to show it again; pages and routes stay either way. The other leave / OT links are not affected. */
+  /** The two entry links Leave Application and Staff OT Request in Form Services — HIDDEN (2026-11-14).
+   *  To show them later, set these AND the flag above (showLeaveMenus / showOtMenus) to true. Pages and routes stay either way. */
   readonly showLeaveApplicationMenu = false;
   readonly showOtRequestMenu = false;
   /** Arabic pilot: the EN / ع switch in the header. Set false to hide it (the app then stays English). */
@@ -633,6 +633,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
       '/leave-inbox': 'Leave Approvals',
       '/menu-management': 'Menu Management',
       '/qaqc-access': 'QA/QC Project Access',
+      '/hod-dash-access': 'HOD Dashboard Access',
       '/leave-report': 'Leave Application Report',
       '/employee-directory': 'Employee Directory',
       '/purchase-dashboard': 'Purchase Dashboard',

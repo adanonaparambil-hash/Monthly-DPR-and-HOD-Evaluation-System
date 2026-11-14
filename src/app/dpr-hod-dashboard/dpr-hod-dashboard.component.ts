@@ -1,5 +1,6 @@
-import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { Api } from '../services/api';
@@ -15,7 +16,7 @@ import {
 // ── view models ─────────────────────────────────────────────────────────────
 // Every list the template loops over is a plain field, rebuilt once per load.
 
-interface DeptPill { label: string; dept: string | null; count: number; logged: number; }
+interface DeptPill { label: string; dept: string | null; count: number; logged: number; kind?: string; }
 interface Decision { a: string; small: string; why: string; color: string; }
 interface KpiTile { label: string; color: string; icon: string; pillCls: string; pillTxt: string; value: number; dec: number; unit: string; barPct: number; foot: string; }
 interface TrendEnd { cx: number; cy: number; label: string; }
@@ -27,6 +28,7 @@ interface Member {
   id: string; ini: string; img: string | null; color: string; name: string; role: string;
   pillCls: string; pillTxt: string; today: string; exp: string; pct: number; ringOff: number;
   task: string; in: string; out: string; mon: string; monBad: boolean; delay: string;
+  link: boolean;
 }
 interface AttRow {
   name: string; in: string; out: string; office: string; dpr: string; dprBad: boolean;
@@ -50,7 +52,7 @@ const MEM_C = 94;        // member ring, r = 15
 @Component({
   selector: 'app-dpr-hod-dashboard',
   standalone: true,
-  imports: [CommonModule, AiReportComponent, NewJoinersCardComponent],
+  imports: [CommonModule, FormsModule, AiReportComponent, NewJoinersCardComponent],
   templateUrl: './dpr-hod-dashboard.component.html',
   styleUrls: ['../styles/dpr-dash.css', '../styles/dpr-dash-vivid.css', './dpr-hod-dashboard.component.css']
 })
@@ -70,6 +72,11 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
   monthText = '';
   deptPills: DeptPill[] = [];
   activeDept = 0;
+  /** Only HODs that carry extra scopes (other departments / Back Office) get the dropdown instead of the pills. */
+  scopeSelect = false;
+  /** The scope on screen is not this HOD's own team: nothing here can be approved from this screen. */
+  viewOnly = false;
+  private static readonly BACK_OFFICE = '@BACKOFFICE';
   chipForms = 0; chipLogs = 0; chipNoDpr = 0; chipLogged = 0; chipLeave = 0;
   chipBreak: number | null = null;
   readonly ringC = RING_C;
@@ -200,6 +207,7 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
 
   ngOnDestroy(): void {
     this.destroyed = true;
+    this.closeScope();
     this.fxCleanup.forEach(fn => fn());
     this.timers.forEach(t => clearTimeout(t));
     this.intervals.forEach(t => clearInterval(t));
@@ -215,8 +223,80 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
     if (i < 0 || i >= this.deptPills.length || i === this.activeDept) { return; }
     this.activeDept = i;
     this.currentDept = this.deptPills[i].dept;
-    this.scopeText = this.currentDept ?? 'All departments';
+    this.viewOnly = this.deptPills[i].kind === 'OTHER' || this.deptPills[i].kind === 'BACKOFFICE';
+    this.scopeText = this.deptPills[i].kind === 'BACKOFFICE' ? this.deptPills[i].label : (this.currentDept ?? 'All departments');
     if (this.hodId) { this.load(this.currentDept, true); }
+  }
+  get isBackOffice(): boolean { return this.currentDept === DprHodDashboardComponent.BACK_OFFICE; }
+
+  // ── scope switcher (HODs with other departments / Back Office) ──
+  scopeOpen = false;
+  scopeQuery = '';
+  /** Pill lists by group, built once per pill list. */
+  scopeOwn: { p: DeptPill; i: number }[] = [];
+  scopeOther: { p: DeptPill; i: number }[] = [];
+  scopeBack: { p: DeptPill; i: number }[] = [];
+  /** The same lists cut down by the search box (plain fields: no new arrays on every change detection). */
+  scopeView: { own: { p: DeptPill; i: number }[]; back: { p: DeptPill; i: number }[]; other: { p: DeptPill; i: number }[] } = { own: [], back: [], other: [] };
+  scopeMatches = 0;
+  /** Shortcut buttons: the HOD's own team and Back Office (index into deptPills, -1 = none). */
+  homeScope = -1;
+  backScope = -1;
+
+  get activeScope(): DeptPill | null { return this.deptPills[this.activeDept] ?? null; }
+
+  /** The popup is position:fixed (the hero clips anything that overflows it), placed under the button. */
+  scopePos = { top: 0, left: 0, width: 380 };
+  private scopeOpenedAt = 0;
+  private scopeScrollFn = (ev?: Event): void => {
+    // scrolling the popup's own list must not close it; neither does a scroll caused by opening it
+    if ((ev?.target as HTMLElement | null)?.closest?.('.scp-pop')) { return; }
+    if (Date.now() - this.scopeOpenedAt < 500) { return; }
+    this.zone.run(() => this.closeScope());
+  };
+
+  toggleScope(ev?: Event): void {
+    if (this.scopeOpen) { this.closeScope(); return; }
+    const btn = (ev?.currentTarget as HTMLElement | null) ?? null;
+    const r = btn?.getBoundingClientRect();
+    const width = Math.min(380, window.innerWidth - 24);
+    this.scopePos = {
+      top: (r?.bottom ?? 120) + 8,
+      left: Math.max(12, Math.min(r?.left ?? 12, window.innerWidth - width - 12)),
+      width
+    };
+    this.scopeQuery = '';
+    this.rebuildScopeView();
+    this.scopeOpen = true;
+    this.scopeOpenedAt = Date.now();
+    // focus the search box without letting the browser scroll the page to it
+    setTimeout(() => (this.el.nativeElement.querySelector('.scp-find input') as HTMLInputElement | null)?.focus({ preventScroll: true }), 0);
+    // the page scrolls inside the layout, not the window: close on any scroll (capture) or resize
+    document.addEventListener('scroll', this.scopeScrollFn, true);
+    window.addEventListener('resize', this.scopeScrollFn);
+  }
+  closeScope(): void {
+    document.removeEventListener('scroll', this.scopeScrollFn, true);
+    window.removeEventListener('resize', this.scopeScrollFn);
+    if (this.scopeOpen) { this.scopeOpen = false; this.scopeQuery = ''; }
+  }
+  pickScope(i: number): void { this.closeScope(); this.selectDept(i); }
+  onScopeQuery(q: string): void { this.scopeQuery = q ?? ''; this.rebuildScopeView(); }
+  pickFirstScope(): void {
+    const first = this.scopeView.own[0] ?? this.scopeView.back[0] ?? this.scopeView.other[0];
+    if (first && this.scopeQuery.trim()) { this.pickScope(first.i); }
+  }
+  private rebuildScopeView(): void {
+    const q = this.scopeQuery.trim().toLowerCase();
+    const cut = (l: { p: DeptPill; i: number }[]) => (q ? l.filter(o => o.p.label.toLowerCase().includes(q)) : l);
+    this.scopeView = { own: cut(this.scopeOwn), back: cut(this.scopeBack), other: cut(this.scopeOther) };
+    this.scopeMatches = this.scopeView.own.length + this.scopeView.back.length + this.scopeView.other.length;
+  }
+  @HostListener('document:keydown.escape')
+  onScopeEscape(): void { this.closeScope(); }
+  @HostListener('document:click', ['$event'])
+  onScopeOutside(ev: Event): void {
+    if (this.scopeOpen && !(ev.target as HTMLElement | null)?.closest('.scp-pick')) { this.closeScope(); }
   }
   openForms(): void { this.router.navigate(['/leave-approval']); }
   openLogs(): void { this.router.navigate(['/dpr-approval']); }
@@ -227,7 +307,7 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
   retryLunch(): void { this.lunchFailed = false; this.loadLunch(); }
   /** Employee Master, pre-filtered to the department on screen (all of them when the HOD has several). */
   openTeamList(): void {
-    this.router.navigate(['/employee-master'], this.currentDept ? { queryParams: { department: this.currentDept } } : {});
+    this.router.navigate(['/employee-master'], this.currentDept && !this.isBackOffice ? { queryParams: { department: this.currentDept } } : {});
   }
   /** The department audit is manual only — nothing is generated on load. */
   generateAi(): void { this.aiReport?.generate(); }
@@ -393,8 +473,10 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
 
   /** Same call the Lunch Monitor screen makes, scoped to the members on this page. */
   private loadLunch(): void {
-    const id = this.currentDept ? (this.deptIdByName.get(this.key(this.currentDept)) ?? 0) : 0;
-    this.subs.push(this.api.getLunchMonitor({ date: null, departmentId: id, comLoc: null, status: null, isDpr: null, minOverlapMin: 5 }).subscribe({
+    const id = this.currentDept && !this.isBackOffice ? (this.deptIdByName.get(this.key(this.currentDept)) ?? 0) : 0;
+    // Back Office = every India (IND) location; the rows are cut down to the members on screen anyway
+    const loc = this.isBackOffice ? 'IND' : null;
+    this.subs.push(this.api.getLunchMonitor({ date: null, departmentId: id, comLoc: loc, status: null, isDpr: null, minOverlapMin: 5 }).subscribe({
       next: (res: any) => {
         if (this.destroyed) { return; }
         this.lunchRaw = Array.isArray(res?.data?.rows) ? res.data.rows : [];
@@ -448,7 +530,10 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
     const exceptions: DprHodException[] = d?.exceptions ?? [];
 
     // cursor 1 is never dept-scoped — cache the pills from the first response
-    if (!this.pillsLoaded) { this.applyDeptPills(depts); this.pillsLoaded = true; }
+    // (also rebuilt once if a cached first paint had no scope list but the live answer has one)
+    if (!this.pillsLoaded || (!this.scopeSelect && depts.some(r => r.kind === 'OTHER' || r.kind === 'BACKOFFICE'))) {
+      this.applyDeptPills(depts); this.pillsLoaded = true;
+    }
 
     // P_CUR_TEAM LEFT JOINs profile documents unaggregated — a member with two
     // profile pictures arrives twice, so de-duplicate before counting anything
@@ -482,8 +567,45 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
     if (summary?.monthKey) { this.aiMonth = this.monthLabel(summary.monthKey); this.monthText = this.monthOnly(summary.monthKey); }
   }
 
+  /** Dropdown for the HODs that may also look at other departments / Back Office (view only). */
+  private applyScopeList(rows: DprHodDept[]): void {
+    const own = rows.filter(r => r.kind !== 'OTHER' && r.kind !== 'BACKOFFICE');
+    const pill = (r: DprHodDept, dept: string | null, label: string, kind: string): DeptPill =>
+      ({ label, dept, count: this.num(r.teamCount), logged: this.num(r.loggedToday), kind });
+    const pills: DeptPill[] = [];
+    if (own.length > 1) {
+      pills.push({
+        label: 'All my departments', dept: null, kind: 'OWN',
+        count: own.reduce((a, r) => a + this.num(r.teamCount), 0),
+        logged: own.reduce((a, r) => a + this.num(r.loggedToday), 0)
+      });
+      own.forEach(r => pills.push(pill(r, (r.department ?? '').trim(), (r.department ?? '').trim(), 'OWN')));
+    } else if (own.length === 1) {
+      pills.push(pill(own[0], null, (own[0].department ?? '').trim(), 'OWN'));
+    }
+    rows.filter(r => r.kind === 'OTHER').forEach(r => pills.push(pill(r, (r.scopeKey ?? r.department ?? '').trim(), (r.department ?? '').trim(), 'OTHER')));
+    rows.filter(r => r.kind === 'BACKOFFICE').forEach(r => pills.push(pill(r, (r.scopeKey ?? DprHodDashboardComponent.BACK_OFFICE).trim(), (r.department ?? 'Back Office').trim(), 'BACKOFFICE')));
+
+    this.deptPills = pills;
+    this.scopeSelect = true;
+    this.scopeOwn = []; this.scopeOther = []; this.scopeBack = [];
+    pills.forEach((p, i) => {
+      (p.kind === 'OTHER' ? this.scopeOther : p.kind === 'BACKOFFICE' ? this.scopeBack : this.scopeOwn).push({ p, i });
+    });
+    this.homeScope = pills.findIndex(p => p.kind === 'OWN' && p.dept === null);
+    this.backScope = pills.findIndex(p => p.kind === 'BACKOFFICE');
+    this.rebuildScopeView();
+    // keep the scope that is on screen (the list can be rebuilt after a cached first paint)
+    const at = pills.findIndex(p => p.dept === this.currentDept && ((p.kind === 'BACKOFFICE') === this.isBackOffice));
+    this.activeDept = at >= 0 ? at : 0;
+    this.viewOnly = pills[this.activeDept]?.kind === 'OTHER' || pills[this.activeDept]?.kind === 'BACKOFFICE';
+    if (!this.viewOnly && this.currentDept === null && pills[this.activeDept]) { this.scopeText = pills[this.activeDept].label; }
+  }
+
   private applyDeptPills(depts: DprHodDept[]): void {
     const rows = depts.filter(r => this.key(r.department));
+    // HODs with extra scopes (other departments / Back Office): a dropdown. Everyone else keeps the pills below.
+    if (rows.some(r => r.kind === 'OTHER' || r.kind === 'BACKOFFICE')) { this.applyScopeList(rows); return; }
     const total = rows.reduce((a, r) => a + this.num(r.teamCount), 0);
     const logged = rows.reduce((a, r) => a + this.num(r.loggedToday), 0);
     this.deptPills = [
@@ -743,7 +865,8 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
         out: this.num(a?.punchCount ?? m.punchCount) > 1 ? ((a?.lastPunch ?? m.lastPunch ?? '').trim() || '—') : '—',
         mon: monExp > 0 ? this.trim1(monPct) + '% month' : fmtNum(monH, 1) + ' h month',
         monBad: monExp > 0 && monPct < 85,
-        delay: (60 + i * 40) + 'ms'
+        delay: (60 + i * 40) + 'ms',
+        link: this.key(m.linkTag) === 'REPORTS_TO_YOU'
       };
     });
   }
@@ -839,6 +962,13 @@ export class DprHodDashboardComponent implements OnInit, AfterViewInit, OnDestro
   }
 
   private loadLeave(): void {
+    if (this.viewOnly) {
+      // SP_GET_HOD_LEAVE_STATUS only knows the HOD's own departments. In a view-only scope the
+      // leave card uses the members' master status / HR leave flag from the dashboard itself.
+      this.leaveRaw = []; this.leaveIds = new Set();
+      this.refreshLeaveViews();
+      return;
+    }
     this.subs.push(this.api.getDprHodLeave(this.hodId, this.currentDept).subscribe({
       next: (res: any) => {
         if (this.destroyed) { return; }

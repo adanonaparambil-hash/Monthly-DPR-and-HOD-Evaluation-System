@@ -577,6 +577,14 @@ export class Api {
   qaqcAccessSaveUserAccess(body: { userId: string; isAll: string; projectCodes: string[] }): Observable<any> { return this.http.post(`${this.apiUrl}/QaqcAccess/SaveUserAccess`, body); }
   qaqcAccessAuditLog(maxRows = 300): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/AuditLog?maxRows=${maxRows}`); }
 
+  // ── IT Admin → HOD Dashboard Access (other departments / Back Office view-only, linked people; the acting user comes from the token) ──
+  hodDashAdminRights(): Observable<any> { return this.http.get(`${this.apiUrl}/HodDashAdmin/Rights`); }
+  hodDashAdminOverview(): Observable<any> { return this.http.get(`${this.apiUrl}/HodDashAdmin/Overview`); }
+  hodDashAdminSaveAccess(body: { hodId: string; allDepts: string; backOffice: string }): Observable<any> { return this.http.post(`${this.apiUrl}/HodDashAdmin/SaveAccess`, body); }
+  hodDashAdminAddLink(body: { hodId: string; linkedId: string }): Observable<any> { return this.http.post(`${this.apiUrl}/HodDashAdmin/AddLink`, body); }
+  hodDashAdminRemoveLink(body: { hodId: string; linkedId: string }): Observable<any> { return this.http.post(`${this.apiUrl}/HodDashAdmin/RemoveLink`, body); }
+  hodDashAdminAuditLog(maxRows = 300): Observable<any> { return this.http.get(`${this.apiUrl}/HodDashAdmin/AuditLog?maxRows=${maxRows}`); }
+
   /** Whole-company workforce numbers (PKG_COMMON_LOOKUPS.SP_GET_WORKFORCE_INSIGHTS) — Employee Master calls it once on open. */
   getWorkforceInsights(): Observable<any> {
     return this.http.get(`${this.apiUrl}/General/GetWorkforceInsights`);

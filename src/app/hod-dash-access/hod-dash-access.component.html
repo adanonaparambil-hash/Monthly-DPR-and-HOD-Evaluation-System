@@ -1,0 +1,172 @@
+<div class="hx">
+
+  @if (state === 'loading') {
+    <div class="hx-card hx-center"><app-crane-loader size="md" message="Checking your access"></app-crane-loader></div>
+  } @else if (state === 'denied' || state === 'error') {
+    <div class="hx-card hx-center hx-denied">
+      <span class="hx-denied-ic"><i class="fas" [class.fa-lock]="state === 'denied'" [class.fa-triangle-exclamation]="state === 'error'"></i></span>
+      <h2>{{ state === 'denied' ? 'HOD Dashboard Access is restricted' : 'Could not open HOD Dashboard Access' }}</h2>
+      <p>{{ state === 'denied' ? 'Ask an IT admin to grant you the “HOD Dashboard Access” menu.' : 'Please refresh the page and try again.' }}</p>
+    </div>
+  } @else {
+
+  <!-- ═══════════ header ═══════════ -->
+  <section class="hx-head">
+    <span class="hx-head-ic"><i class="fas fa-user-gear"></i></span>
+    <div class="hx-head-tx">
+      <h2>HOD Dashboard Access</h2>
+      <p>Choose which HODs can also look at other departments or Back Office, and whose DPR a HOD also receives</p>
+    </div>
+    <span class="hx-role" [class.ro]="!canEdit"><i class="fas" [class.fa-user-shield]="canEdit" [class.fa-eye]="!canEdit"></i>{{ canEdit ? 'Admin · can edit' : 'View only' }}</span>
+  </section>
+
+  <nav class="hx-tabs" role="tablist">
+    <button type="button" role="tab" [class.on]="tab === 'hods'" [attr.aria-selected]="tab === 'hods'" (click)="setTab('hods')">
+      <i class="fas fa-user-tie"></i><span>HODs</span><b>{{ hods.length }}</b></button>
+    <button type="button" role="tab" [class.on]="tab === 'activity'" [attr.aria-selected]="tab === 'activity'" (click)="setTab('activity')">
+      <i class="fas fa-clock-rotate-left"></i><span>Activity</span></button>
+  </nav>
+
+  <!-- ═══════════ TAB: HODs ═══════════ -->
+  @if (tab === 'hods') {
+    <div class="hx-stats" role="group" aria-label="Summary">
+      <button type="button" class="hx-stat" style="--tone: var(--brand)" [class.on]="filter === 'all'" (click)="filter = 'all'">
+        <i class="fas fa-user-tie"></i><div><b>{{ counts.all }}</b><span>HODs</span></div></button>
+      <button type="button" class="hx-stat" style="--tone: var(--violet)" [class.on]="filter === 'extra'" (click)="filter = 'extra'">
+        <i class="fas fa-binoculars"></i><div><b>{{ counts.extra }}</b><span>Can view other areas</span></div></button>
+      <button type="button" class="hx-stat" style="--tone: var(--blue)" [class.on]="filter === 'links'" (click)="filter = 'links'">
+        <i class="fas fa-link"></i><div><b>{{ counts.links }}</b><span>Receive a linked person</span></div></button>
+      <button type="button" class="hx-stat" style="--tone: var(--mute2)" [class.on]="filter === 'none'" (click)="filter = 'none'">
+        <i class="fas fa-circle-minus"></i><div><b>{{ counts.none }}</b><span>Normal dashboard</span></div></button>
+    </div>
+
+    <div class="hx-bar">
+      <label class="hx-search"><i class="fas fa-magnifying-glass"></i>
+        <input type="text" [(ngModel)]="query" placeholder="Search name, ID, department or linked person…" autocomplete="off"></label>
+      <span class="hx-count">{{ shown.length }} of {{ hods.length }}</span>
+      <span class="hx-grow"></span>
+      <button type="button" class="hx-btn ghost" (click)="load()" [disabled]="loading" title="Reload"><i class="fas fa-rotate-right" [class.fa-spin]="loading"></i></button>
+    </div>
+
+    <p class="hx-help"><i class="fas fa-circle-info"></i><span>
+      HODs with extra access are listed first. <b>Other departments</b> and <b>Back Office</b> are view only — a HOD never approves for them.
+      A <b>linked person</b>’s own DPR and daily-log approvals also come to the HOD (not their team).</span></p>
+
+    @if (loading && !hods.length) {
+      <div class="hx-card hx-center pad"><app-crane-loader size="sm" message="Loading HODs"></app-crane-loader></div>
+    } @else if (!shown.length) {
+      <div class="hx-card hx-empty"><i class="fas fa-user-slash"></i><p>No HOD matches.</p></div>
+    } @else {
+      <div class="hx-grid">
+        @for (h of shown; track trackHod($index, h)) {
+          <article class="hx-c" [class.busy]="busy.has(h.hodId)" [class.on]="hasExtra(h) || h.linkCount > 0" [style.--tone]="tone(h.hodId)">
+            <header class="hx-c-top">
+              <span class="hx-av">{{ initials(h.employeeName) }}</span>
+              <div class="hx-name">
+                <b>{{ h.employeeName || h.hodId }}</b>
+                <span class="hx-sub">{{ h.hodId }}@if (h.designation) { · {{ h.designation }} }</span>
+              </div>
+              @if (hasExtra(h) || h.linkCount > 0) { <span class="hx-state on"><i class="fas fa-circle-check"></i>Extra access</span> }
+              @else { <span class="hx-state">Normal</span> }
+            </header>
+
+            <div class="hx-depts">
+              @for (d of deptChips(h); track d) { <span class="hx-dept">{{ d }}</span> }
+              @if (h.isHod !== 'Y') { <span class="hx-flag warn"><i class="fas fa-triangle-exclamation"></i>Not an active HOD</span> }
+              @if (isGone(h.status)) { <span class="hx-flag warn">{{ h.status }}</span> }
+              @if (h.status === 'LEAVE') { <span class="hx-flag">On leave</span> }
+              @if (h.paused === 'Y') { <span class="hx-flag warn"><i class="fas fa-pause"></i>Paused in the database</span> }
+            </div>
+
+            <div class="hx-tiles">
+              <button type="button" class="hx-tile" style="--t: var(--violet); --tb: var(--violet-t)" role="switch" [attr.aria-checked]="h.allDepts === 'Y'"
+                      [attr.aria-label]="'Other departments for ' + (h.employeeName || h.hodId)" [class.on]="h.allDepts === 'Y'"
+                      [disabled]="!canEdit || busy.has(h.hodId)" (click)="toggle(h, 'allDepts')">
+                <span class="hx-tile-ic"><i class="fas fa-binoculars"></i></span>
+                <span class="hx-tile-tx"><b>Other departments</b><em>View any department</em></span>
+                <span class="hx-knob"><i></i></span>
+              </button>
+              <button type="button" class="hx-tile" style="--t: var(--blue); --tb: var(--blue-t)" role="switch" [attr.aria-checked]="h.backOffice === 'Y'"
+                      [attr.aria-label]="'Back Office for ' + (h.employeeName || h.hodId)" [class.on]="h.backOffice === 'Y'"
+                      [disabled]="!canEdit || busy.has(h.hodId)" (click)="toggle(h, 'backOffice')">
+                <span class="hx-tile-ic"><i class="fas fa-building"></i></span>
+                <span class="hx-tile-tx"><b>Back Office</b><em>View the India team</em></span>
+                <span class="hx-knob"><i></i></span>
+              </button>
+            </div>
+
+            <div class="hx-links">
+              <span class="hx-links-l"><i class="fas fa-link"></i>Linked people</span>
+              <div class="hx-links-b">
+                @for (l of linksOf(h.hodId); track l.linkedId) {
+                  <span class="hx-chip" [class.gone]="isGone(l.status)" [class.paused]="l.isActive !== 'Y'" [title]="(l.designation || '') + (l.department ? ' · ' + l.department : '')">
+                    <span class="hx-chip-av">{{ initials(l.linkedName || l.linkedId) }}</span>
+                    <b>{{ l.linkedName || l.linkedId }}</b><em>{{ l.linkedId }}</em>
+                    @if (l.isActive !== 'Y') { <em class="p">paused</em> }
+                    @if (canEdit) { <button type="button" class="x" (click)="removeLink(h, l)" [disabled]="busy.has(h.hodId)" aria-label="Remove link"><i class="fas fa-xmark"></i></button> }
+                  </span>
+                } @empty {
+                  <span class="hx-none">No one linked</span>
+                }
+                @if (canEdit) {
+                  <span class="hx-pickwrap">
+                    <button type="button" class="hx-addlink" (click)="openPicker(h)" [disabled]="busy.has(h.hodId)"><i class="fas fa-plus"></i>Link a person</button>
+                    @if (pickFor === h.hodId) {
+                      <div class="hx-pick" (click)="$event.stopPropagation()">
+                        <label class="hx-search sm"><i class="fas fa-magnifying-glass"></i>
+                          <input type="text" [(ngModel)]="pickQuery" placeholder="Name or ID of the person…" autocomplete="off" autofocus></label>
+                        @if (!pickQuery.trim()) {
+                          <p class="hint">Type a name or ID. Only their own DPR and approvals are added, not their team.</p>
+                        } @else if (!pickMatches(h).length) {
+                          <p class="hint">No match.</p>
+                        } @else {
+                          <ul>
+                            @for (e of pickMatches(h); track e.idValue) {
+                              <li><button type="button" (click)="addLink(h, e)"><b>{{ e.description }}</b><em>{{ e.idValue }}</em></button></li>
+                            }
+                          </ul>
+                        }
+                      </div>
+                    }
+                  </span>
+                }
+              </div>
+            </div>
+          </article>
+        }
+      </div>
+    }
+  }
+
+  <!-- ═══════════ TAB: ACTIVITY ═══════════ -->
+  @if (tab === 'activity') {
+    <section class="hx-card">
+      <div class="hx-bar flat">
+        <label class="hx-search"><i class="fas fa-magnifying-glass"></i>
+          <input type="text" [(ngModel)]="auditQuery" placeholder="Search the history…" autocomplete="off"></label>
+        <span class="hx-grow"></span>
+        <button type="button" class="hx-btn ghost" (click)="loadAudit()" [disabled]="auditLoading" title="Reload"><i class="fas fa-rotate-right" [class.fa-spin]="auditLoading"></i></button>
+      </div>
+      @if (auditLoading && !audit.length) {
+        <div class="hx-center pad"><app-crane-loader size="sm" message="Loading activity"></app-crane-loader></div>
+      } @else if (!auditShown.length) {
+        <div class="hx-empty"><i class="fas fa-clock-rotate-left"></i><p>No changes recorded yet.</p></div>
+      } @else {
+        <ul class="hx-audit">
+          @for (a of auditShown; track a.auditId) {
+            <li>
+              <span class="hx-aic" [style.--tone]="actionTone(a.action)"><i class="fas" [ngClass]="actionIcon(a.action)"></i></span>
+              <div class="hx-atx">
+                <b>{{ actionLabel(a.action) }} — {{ a.hodName || a.hodId }}@if (a.linkedId) { → {{ a.linkedName || a.linkedId }} }</b>
+                <span>{{ a.details }}</span>
+                <em>by {{ a.actorName || a.actor }} · {{ a.actionOn | date: 'dd MMM yyyy, HH:mm' }}</em>
+              </div>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  }
+
+  }
+</div>

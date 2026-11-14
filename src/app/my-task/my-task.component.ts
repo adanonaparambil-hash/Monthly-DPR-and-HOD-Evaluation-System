@@ -234,6 +234,10 @@ export class MyTaskComponent implements OnInit, OnDestroy {
   
   // Role flags from session
   isHOD = false;  // Flag to check if user is HOD
+  /** Shows the "Manage Tasks" button: every HOD plus EXTRA_TASK_MANAGERS. Nothing else changes for them. */
+  canManageTasks = false;
+  /** Non-HOD users who also get the "Manage Tasks" button (employee ids, upper case). */
+  private static readonly EXTRA_TASK_MANAGERS: readonly string[] = ['AKS6032'];
   
   // Properties for standalone task details modal
   selectedTaskIdForModal: number = 0;
@@ -400,6 +404,9 @@ export class MyTaskComponent implements OnInit, OnDestroy {
     const currentUser = JSON.parse(localStorage.getItem('current_user') || '{}');
     const hodFlag = (currentUser.isHOD || '').toString().toUpperCase();
     this.isHOD = hodFlag === 'H';
+    // The "Manage Tasks" button: every HOD, plus the few named non-HOD users below
+    const empId = (currentUser.empId || currentUser.employeeId || '').toString().trim().toUpperCase();
+    this.canManageTasks = this.isHOD || MyTaskComponent.EXTRA_TASK_MANAGERS.includes(empId);
     console.log('My Task - User is HOD:', this.isHOD, 'HOD Flag:', hodFlag);
 
     // Initialize component

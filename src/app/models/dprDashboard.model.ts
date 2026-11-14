@@ -141,6 +141,10 @@ export interface DprHodDept {
   teamCount?:   number | null;
   loggedToday?: number | null;
   runningNow?:  number | null;
+  /** Only for the few HODs with extra scopes: 'OWN' | 'OTHER' | 'BACKOFFICE'. Absent/null for everyone else. */
+  kind?:        string | null;
+  /** The value to send as `department` ('@BACKOFFICE' for Back Office); the name itself otherwise. */
+  scopeKey?:    string | null;
 }
 
 /** Cursor 2 — P_CUR_SUMMARY (single row): hero KPI strip, scoped to the selected dept. */
@@ -218,6 +222,8 @@ export interface DprHodTeamMember {
   daysReported?:        number | null;
   expectedHoursToDate?: number | null;
   onLeaveToday?:        string | null;   // 'Y' | 'N'
+  /** 'REPORTS_TO_YOU' when this person is a linked HOD whose DPR also comes to this HOD. */
+  linkTag?:             string | null;
 }
 
 /** Cursor 7 — P_CUR_ATTENDANCE (multi row): today's punch-vs-logged reconciliation, all members. */

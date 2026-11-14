@@ -5,7 +5,7 @@
   </defs></svg>
 
   <!-- ═══════════════ HERO ═══════════════ -->
-  <section class="hero an">
+  <section class="hero an" [class.scp-lift]="scopeOpen">
     <span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span>
     <div class="hl">
       <span class="eyeb"><span class="pulse"><i></i><i></i></span>DPR command center<ng-container *ngIf="hodName"> · {{ hodName }}</ng-container></span>
@@ -16,7 +16,7 @@
         <ng-container *ngIf="teamCount"><span class="sep">·</span><span class="mi"><span class="material-symbols-outlined">groups</span>{{ teamCount }} members</span></ng-container>
         <ng-container *ngIf="monthText"><span class="sep">·</span><span class="mi"><span class="material-symbols-outlined">event</span>{{ monthText }} cycle</span></ng-container>
       </div>
-      <div class="dpills" *ngIf="deptPills.length > 1">
+      <div class="dpills" *ngIf="!scopeSelect && deptPills.length > 1">
         <span class="lbl">My departments</span>
         <button type="button" class="dpill" *ngFor="let p of deptPills; let i = index" [class.on]="activeDept === i" (click)="selectDept(i)">
           {{ p.label }}<b>{{ p.logged }}/{{ p.count }}</b></button>
@@ -37,7 +37,8 @@
         <div class="qb"><q>{{ quoteText }}</q><span class="qauth"><ng-container *ngIf="quoteAuthor">{{ quoteAuthor }}<i>·</i></ng-container>quote of the day</span></div>
       </div>
     </div>
-    <div class="hrr">
+    <div class="hrw" [class.scp-lift]="scopeOpen">
+      <div class="hrr">
       <div class="ring">
         <svg width="132" height="132"><circle class="trk" cx="66" cy="66" r="50"/><circle class="val" cx="66" cy="66" r="50" [attr.stroke-dashoffset]="ringOffset"/></svg>
         <div class="mid"><b>{{ adoptionText }}</b><span>adoption today</span></div>
@@ -48,6 +49,44 @@
         <div class="rrow"><i class="sqd" style="background:var(--a3)"></i>Working days <b>{{ rsDays }}</b></div>
         <div class="rrow tot">Fulfilment <b>{{ rsFulfil }}</b></div>
       </div>
+    </div>
+        <!-- scope switcher: HODs with other departments / Back Office -->
+        <div class="scp" *ngIf="scopeSelect" [class.vo]="viewOnly">
+          <div class="scp-pick">
+            <button type="button" class="scp-btn" (click)="toggleScope($event)" [class.open]="scopeOpen"
+                    aria-haspopup="listbox" [attr.aria-expanded]="scopeOpen" aria-label="Choose what to show"
+                    [attr.title]="viewOnly ? 'View only — approvals stay with that department’s own HOD' : null">
+              <span class="scp-ic"><span class="material-symbols-outlined">{{ viewOnly ? 'visibility' : 'corporate_fare' }}</span></span>
+              <span class="scp-k">{{ viewOnly ? 'View only' : 'Showing' }}</span>
+              <b>{{ activeScope?.label }}</b>
+              <span class="scp-cnt">{{ activeScope?.logged }}/{{ activeScope?.count }}</span>
+              <span class="material-symbols-outlined chev">expand_more</span>
+            </button>
+  
+            <div class="scp-pop" *ngIf="scopeOpen" role="listbox" aria-label="Departments"
+                 [style.top.px]="scopePos.top" [style.left.px]="scopePos.left" [style.width.px]="scopePos.width" (click)="$event.stopPropagation()">
+              <label class="scp-find"><span class="material-symbols-outlined">search</span>
+                <input type="text" [ngModel]="scopeQuery" (ngModelChange)="onScopeQuery($event)" (keydown.enter)="pickFirstScope()" placeholder="Find a department…" autocomplete="off"></label>
+              <div class="scp-scroll">
+                <ng-container *ngIf="scopeView.own as g"><div class="scp-grp" *ngIf="g.length">My departments</div>
+                  <button type="button" role="option" class="scp-it" *ngFor="let o of g" [class.sel]="o.i === activeDept" [attr.aria-selected]="o.i === activeDept" (click)="pickScope(o.i)">
+                    <span class="n">{{ o.p.label }}</span><span class="c">{{ o.p.logged }}/{{ o.p.count }}</span><span class="material-symbols-outlined ck">check</span></button></ng-container>
+                <ng-container *ngIf="scopeView.back as g"><div class="scp-grp vw" *ngIf="g.length"><span class="material-symbols-outlined">visibility</span>Back Office · view only</div>
+                  <button type="button" role="option" class="scp-it" *ngFor="let o of g" [class.sel]="o.i === activeDept" [attr.aria-selected]="o.i === activeDept" (click)="pickScope(o.i)">
+                    <span class="n">{{ o.p.label }}</span><span class="c">{{ o.p.logged }}/{{ o.p.count }}</span><span class="material-symbols-outlined ck">check</span></button></ng-container>
+                <ng-container *ngIf="scopeView.other as g"><div class="scp-grp vw" *ngIf="g.length"><span class="material-symbols-outlined">visibility</span>Other departments · view only</div>
+                  <button type="button" role="option" class="scp-it" *ngFor="let o of g" [class.sel]="o.i === activeDept" [attr.aria-selected]="o.i === activeDept" (click)="pickScope(o.i)">
+                    <span class="n">{{ o.p.label }}</span><span class="c">{{ o.p.logged }}/{{ o.p.count }}</span><span class="material-symbols-outlined ck">check</span></button></ng-container>
+                <div class="scp-empty" *ngIf="scopeQuery.trim() && !scopeMatches">No department matches “{{ scopeQuery }}”.</div>
+              </div>
+            </div>
+          </div>
+  
+          <button type="button" class="scp-q home" *ngIf="homeScope >= 0 && homeScope !== activeDept" (click)="pickScope(homeScope)">
+            <span class="material-symbols-outlined">groups</span>My team</button>
+          <button type="button" class="scp-q back" *ngIf="backScope >= 0 && backScope !== activeDept" (click)="pickScope(backScope)">
+            <span class="material-symbols-outlined">apartment</span>Back Office</button>
+        </div>
     </div>
   </section>
 
@@ -192,7 +231,7 @@
         <div class="mem an" *ngFor="let m of team; trackBy: trackMember" [style.--sc]="m.color" [style.--d]="m.delay">
           <div class="mtop">
             <span class="av" [style.--kc]="m.color"><img *ngIf="m.img" [src]="m.img" alt=""><ng-container *ngIf="!m.img">{{ m.ini }}</ng-container></span>
-            <div class="mtx"><b class="mn">{{ m.name }}</b><span class="mr">{{ m.role }}</span></div>
+            <div class="mtx"><b class="mn">{{ m.name }}</b><span class="mr">{{ m.role }}</span><span class="rtag" *ngIf="m.link"><span class="material-symbols-outlined">subdirectory_arrow_right</span>Reports to you</span></div>
             <span class="pill" [ngClass]="m.pillCls">{{ m.pillTxt }}</span></div>
           <div class="mmid">
             <div class="mh">{{ m.today }}<small> / {{ m.exp }} h today</small></div>
