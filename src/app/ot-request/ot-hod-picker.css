@@ -1,0 +1,58 @@
+/* ═══════════ OT Request — HOD picker (2026-12-05) ═══════════
+   Replaces the native <select>: in the side sheet the browser opened its list upwards and cut it off at the top
+   of the screen. The panel now opens INSIDE the sheet, full width, with search. Tokens from ot-shared.css. */
+
+.hp-btn { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 6px 12px 6px 8px; border-radius: 12px; text-align: left; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text); transition: border-color .15s, box-shadow .2s; }
+.hp-btn:hover { border-color: color-mix(in srgb, var(--brand) 45%, var(--line)); }
+.hp-btn:focus-visible, .hp-btn.open { outline: 0; border-color: var(--brand); box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 16%, transparent); }
+.hp-btn .hp-ic { width: 30px; height: 30px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12px; color: var(--muted); background: var(--surface-2); }
+.hp-btn.empty .hp-tx b { color: var(--muted); font-weight: 600; }
+.hp-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.hp-tx b { font-size: 13.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-tx small { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hp-chev { font-size: 11px; color: var(--muted); transition: transform .25s; }
+.hp-btn.open .hp-chev { transform: rotate(180deg); }
+
+.hp-pop { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--brand) 35%, var(--line)); border-radius: 16px; background: var(--surface); overflow: hidden;
+  box-shadow: 0 14px 34px rgba(15, 31, 26, .12); animation: hpIn .22s cubic-bezier(.2, .8, .2, 1) both; transform-origin: top center; }
+.hp-search { display: flex; align-items: center; gap: 8px; margin: 10px 10px 0; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); }
+.hp-search:focus-within { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 16%, transparent); }
+.hp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 14px; }
+.hp-meta { padding: 8px 14px 4px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.hp-list { max-height: 300px; overflow-y: auto; overflow-x: hidden; padding: 4px 6px 8px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; overscroll-behavior: contain; scrollbar-width: thin; }
+.hp-item { min-width: 0; }
+.hp-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--text);
+  text-align: left; cursor: pointer; transition: background .15s, transform .15s;
+  animation: hpRow .25s ease both; animation-delay: calc(min(var(--k, 0), 12) * 15ms); }
+.hp-item:hover, .hp-item:focus-visible { outline: 0; background: color-mix(in srgb, var(--brand) 8%, transparent); }
+.hp-item:active { transform: scale(.99); }
+.hp-item.on { background: color-mix(in srgb, var(--brand) 14%, transparent); }
+.hp-item.on .hp-tx b { color: var(--brand-ink); }
+.hp-tag { flex: none; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; color: var(--brand-ink); background: var(--brand-soft); }
+.hp-ok { flex: none; color: var(--brand); font-size: 13px; }
+.hp-none { margin: 0; padding: 18px 10px; text-align: center; color: var(--muted); font-size: 13px; }
+
+:host-context(.dark-theme) .hp-pop { box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
+
+@media (max-width: 768px) {
+  .hp-list { max-height: 45vh; }
+  .hp-search input { font-size: 16px; }   /* no iOS zoom */
+}
+
+@keyframes hpIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes hpRow { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hp-pop, .hp-item { animation: none; } .hp-chev { transition: none; } }
+
+/* ═══════════ Requests table — wrapped cells (2026-12-05) ═══════════
+   Long task / brief text made one row a screen tall. Each long cell is clamped to a few lines
+   (full text on hover; a click on the row still opens the whole request). */
+.rt-wrap td { vertical-align: top; }
+.rt-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.45; }
+.rt-clamp.c2 { -webkit-line-clamp: 2; }
+.rt-clamp.c3 { -webkit-line-clamp: 3; }
+.rt-task { min-width: 170px; max-width: 230px; }
+.rt-brief { min-width: 240px; max-width: 340px; color: var(--muted); font-size: 13px; }
+.rt-hod { min-width: 120px; max-width: 170px; }
+.rt-rem { min-width: 110px; max-width: 180px; color: var(--muted); font-size: 13px; }
+.rt-wrap tbody tr:hover .rt-clamp { color: var(--text); }

@@ -1,16 +1,22 @@
-/* Layout Container */
+/* Layout Container — background comes from CSS variable set by theme.ts */
 .layout-container {
   display: flex;
   height: 100vh;
-  background: #f8fafc;
-  transition: all 0.3s ease;
+  background: var(--background-primary, #f8fafc);
+  color: var(--text-primary, #1f2937);
+  transition: background 0.4s ease, color 0.4s ease;
   box-sizing: border-box;
   overflow-x: hidden;
 }
 
 .layout-container.dark-theme {
-  background: #0f172a;
-  color: #e2e8f0;
+  background: var(--background-primary, #111827);
+  color: var(--text-primary, #f9fafb);
+}
+
+/* Glass: fully transparent so the body gradient shows through */
+.layout-container.glass-theme {
+  background: transparent !important;
 }
 
 /* Mobile Responsive - Tablet */
@@ -213,8 +219,8 @@
 }
 
 .dark-theme .sidebar {
-  background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.3);
+  background: #111827;
+  box-shadow: 4px 0 20px rgba(0, 0, 0, 0.5);
 }
 
 .logo {
@@ -3508,3 +3514,192 @@ body.modal-open .header {
 .sn-chev.hit:hover { background: none; }
 .sn-chev.hit::after { content: ""; position: absolute; inset: -10px -9px; border-radius: 9px; transition: background-color 0.15s ease; }
 .sn-chev.hit:hover::after { background: rgba(255, 255, 255, 0.14); }
+
+/* ══════════════════════════════════════════════════════════════════
+   MULTI-THEME SYSTEM  (Ocean · Royal · Glass)
+   Ocean/Royal/Glass also carry .dark-theme — existing dark styles apply,
+   then each theme overlays its own sidebar gradient and accent colors.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Ocean ────────────────────────────────────────────────────── */
+.layout-container.ocean-theme .sidebar {
+  background: linear-gradient(160deg, #0c4a6e 0%, #0284c7 60%, #0369a1 100%);
+  box-shadow: 4px 0 24px rgba(6, 182, 212, 0.2);
+  border-right: 1px solid rgba(14, 165, 233, 0.25);
+}
+
+/* ── Royal ────────────────────────────────────────────────────── */
+.layout-container.royal-theme .sidebar {
+  background: linear-gradient(160deg, #1e0a4a 0%, #4c1d95 55%, #6d28d9 100%);
+  box-shadow: 4px 0 24px rgba(168, 85, 247, 0.2);
+  border-right: 1px solid rgba(167, 139, 250, 0.2);
+}
+
+/* ── Site-wide theme colour layer ─────────────────────────────────
+   58 page stylesheets hard-code a slate/navy dark palette. A fixed,
+   click-through layer blended with `screen` lifts those dark neutrals
+   into the theme colour on every screen at once, while white text stays
+   white and bright accents stay bright. */
+.theme-tint { display: none; }
+.layout-container.ocean-theme .theme-tint,
+.layout-container.royal-theme .theme-tint,
+.layout-container.glass-theme .theme-tint {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  /* max value: page popups use up to 2147483647; at a tie this layer wins because it comes later in the DOM */
+  z-index: 2147483647;
+  mix-blend-mode: screen;
+  transition: background 0.4s ease;
+}
+.layout-container.ocean-theme .theme-tint {
+  background: linear-gradient(160deg, #002a4a 0%, #00243f 50%, #003a48 100%);
+}
+.layout-container.royal-theme .theme-tint {
+  background: linear-gradient(160deg, #22063f 0%, #1e0638 50%, #2a0a3c 100%);
+}
+.layout-container.glass-theme .theme-tint {
+  background: linear-gradient(135deg, #2a0f4a 0%, #1b1450 40%, #072f45 75%, #053a3a 100%);
+}
+
+/* ── Glass ────────────────────────────────────────────────────── */
+/* Layout container is transparent — body gradient is the background */
+.layout-container.glass-theme,
+.layout-container.glass-theme .content {
+  background: transparent !important;
+}
+/* Sidebar: frosted glass panel */
+.layout-container.glass-theme .sidebar {
+  background: rgba(255, 255, 255, 0.07) !important;
+  backdrop-filter: blur(24px) saturate(1.8);
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  border-right: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: 4px 0 32px rgba(0, 0, 0, 0.3);
+}
+/* Header: frosted glass */
+.layout-container.glass-theme .header {
+  background: rgba(255, 255, 255, 0.06) !important;
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.2) !important;
+}
+/* Main area: transparent so body gradient shows */
+.layout-container.glass-theme .main-area {
+  background: transparent;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   THEME PICKER DROPDOWN
+   ══════════════════════════════════════════════════════════════════ */
+.theme-picker-wrapper {
+  position: relative;
+}
+
+.theme-picker-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  background: #ffffff;
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
+  border: 1px solid #e2e8f0;
+  padding: 14px 12px 10px;
+  z-index: 1100;
+  min-width: 230px;
+}
+
+.dark-theme .theme-picker-dropdown {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+}
+
+.tp-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+  margin-bottom: 10px;
+  padding: 0 4px;
+}
+
+.dark-theme .tp-title { color: #94a3b8; }
+
+.tp-options {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tp-swatch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 6px 4px;
+  border-radius: 10px;
+  transition: background 0.15s ease;
+  flex: 1 1 36px;
+  min-width: 36px;
+}
+
+.tp-swatch:hover { background: rgba(0, 0, 0, 0.06); }
+.dark-theme .tp-swatch:hover { background: rgba(255, 255, 255, 0.08); }
+
+.tp-swatch.active { background: rgba(0, 0, 0, 0.09); }
+.dark-theme .tp-swatch.active { background: rgba(255, 255, 255, 0.12); }
+
+.tp-circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+  font-size: 11px;
+  color: #fff;
+}
+
+.tp-swatch.active .tp-circle {
+  border-color: #10b981;
+  transform: scale(1.12);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25), 0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+.tp-label {
+  font-size: 10px;
+  color: #64748b;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.dark-theme .tp-label { color: #94a3b8; }
+
+.tp-swatch.active .tp-label {
+  color: #10b981;
+  font-weight: 700;
+}
+
+/* header button active/open state for theme picker */
+.hd-ibtn.open { background: rgba(0,0,0,0.08); }
+.dark-theme .hd-ibtn.open { background: rgba(255,255,255,0.1); }
+
+/* ── What's new button (header): same bubble as the bell, in amber ── */
+.header .hd-wn .hd-count {
+  position: absolute; top: -5px; right: -5px; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 10px; background: #f59e0b; color: #fff; border: 2px solid #fff;
+  font-size: 11px; font-weight: 700; line-height: 16px; text-align: center;
+}
+.dark-theme .header .hd-wn .hd-count { border-color: #111c24; }
+.header .hd-wn:has(.hd-count) i { animation: hdWnGlow 2.4s ease-in-out 3; }
+@keyframes hdWnGlow { 0%, 100% { color: inherit; } 50% { color: #f59e0b; } }
+@media (prefers-reduced-motion: reduce) { .header .hd-wn i { animation: none !important; } }

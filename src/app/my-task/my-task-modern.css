@@ -1363,3 +1363,53 @@
     line-height: 1.3;
   }
 }
+
+/* ===== AUTO DARK-THEME OVERRIDES (generated) ===== */
+/* Dark versions of this file's hard-coded light colours, so Dark / Ocean / Royal / Glass reach this screen. */
+@media (min-width: 769px) {
+  :host-context(.dark-theme) .task-board-container .task-section { border: 1px solid #334155; }
+  :host-context(.dark-theme) .task-board-container .task-table .table-row.is-running { background: linear-gradient(90deg, #ecfdf5, #1e293b 60%); }
+  :host-context(.dark-theme) .task-board-container .task-table .cell:is(.logged,
+  :host-context(.dark-theme) .total) { color: #f1f5f9; }
+  :host-context(.dark-theme) .task-board-container .task-table .cell.start-date { color: #94a3b8; }
+  :host-context(.dark-theme) .task-board-container .task-title-cell p { color: #94a3b8; }
+  :host-context(.dark-theme) .task-board-container .progress-mini { background: #334155; }
+}
+:host-context(.dark-theme) .task-board-container .active-task-card .ms-knob { background: radial-gradient(circle at 35% 35%, #1e293b, #d1fae5); }
+:host-context(.dark-theme) .task-board-container .task-status > .status-indicator.st-running::before { background: conic-gradient(from var(--mt-ang), transparent 0 55%, rgba(110, 231, 183, .2) 65%, #6ee7b7 82%, #1e293b 90%, transparent 100%); }
+:host-context(.dark-theme) .task-board-container .task-status > .status-indicator.st-running .status-text { background: linear-gradient(90deg, #a7f3d0 0%, #a7f3d0 40%, #1e293b 50%, #a7f3d0 60%, #a7f3d0 100%); }
+:host-context(.dark-theme) .task-board-container .task-table .header-cell.is-filtered .hc-filter { background: #1e293b; }
+:host-context(.dark-theme) .task-board-container .table-view-bar { border-bottom: 1px solid #334155; background: linear-gradient(90deg, #f0fdf4, #1e293b 70%); }
+:host-context(.dark-theme) .task-board-container .table-view-bar .tvb-count { color: #94a3b8; }
+:host-context(.dark-theme) .task-board-container .task-table .table-empty { color: #94a3b8; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop { border: 1px solid #334155; background: #1e293b; color: #f1f5f9; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-x { color: #94a3b8; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-x:hover { background: #263447; color: #f1f5f9; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-sort button,
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-presets button { border: 1px solid #334155; background: #172033; color: #cbd5e1; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-field > span { color: #94a3b8; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop :is(.cfp-field,
+:host-context(.dark-theme) .cfp-search) input { border: 1px solid #475569; background: #1e293b; color: #f1f5f9; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-opt .cfp-v { color: #f1f5f9; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-opt .cfp-n { background: #263447; color: #94a3b8; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-count { color: #94a3b8; }
+:host-context(.dark-theme) .task-board-container .col-filter-pop .cfp-clear { border: 1px solid #334155; background: #1e293b; }
+:host-context(.dark-theme) .task-board-container.dark-mode .col-filter-pop .cfp-opt.zero .cfp-v { color: #94a3b8; }
+@media (max-width: 768px) {
+  :host-context(.dark-theme) .task-board-container .task-table .table-header { background: #172033; border-bottom: 1px solid #334155; }
+  :host-context(.dark-theme) .task-board-container .task-table .table-header .header-cell { background: #1e293b; }
+}
+@media (min-width: 769px) {
+  :host-context(.dark-theme) .task-board-container .task-table .header-cell.is-filtered .hc-filter { background: #1e293b; }
+}
+:host-context(.dark-theme) .task-board-container .active-task-card .td-track::before { background: radial-gradient(circle at 50% 1.5%, #1e293b 0 1.4px, transparent 2.2px),
+    radial-gradient(circle at 92% 27%, #a7f3d0 0 1.2px, transparent 2px),
+    radial-gradient(circle at 88% 82%, #fde68a 0 1.2px, transparent 2px),
+    radial-gradient(circle at 40% 98.5%, #1e293b 0 1px, transparent 1.8px),
+    radial-gradient(circle at 5% 64%, #a7f3d0 0 1.3px, transparent 2.1px),
+    radial-gradient(circle at 16% 13%, #fde68a 0 1px, transparent 1.8px); }
+:host-context(.dark-theme) .task-board-container .active-task-card .td-ticks { background: repeating-conic-gradient(from -.6deg, rgba(30, 41, 59, .85) 0 1.2deg, transparent 1.2deg 30deg),
+    repeating-conic-gradient(from -.4deg, rgba(255, 255, 255, .32) 0 .8deg, transparent .8deg 6deg); }
+:host-context(.dark-theme) .task-board-container .active-task-card .td-run { background: conic-gradient(from 0deg, transparent 0 45%, rgba(110, 231, 183, .15) 60%, rgba(167, 243, 208, .8) 88%, #1e293b 99.5%, transparent 100%); }
+:host-context(.dark-theme) .task-board-container .active-task-card .td-run::after { background: #1e293b; }
+/* ===== END AUTO DARK-THEME OVERRIDES ===== */

@@ -41,7 +41,8 @@
       </div>
       <div class="tools">
         <div class="seg" role="group" aria-label="Approval filter">
-          <button type="button" [class.on]="filter === 'all'" (click)="filter = 'all'">All <span class="c">{{ counts.all }}</span></button>
+          <button type="button" [class.on]="filter === 'all'" (click)="filter = 'all'">All <span class="c">{{ counts.all + counts.todo }}</span></button>
+          <button type="button" [class.on]="filter === 'todo'" (click)="filter = 'todo'" *ngIf="counts.todo">To request <span class="c">{{ counts.todo }}</span></button>
           <button type="button" [class.on]="filter === 'yes'" (click)="filter = 'yes'">Approved <span class="c">{{ counts.yes }}</span></button>
           <button type="button" [class.on]="filter === 'no'" (click)="filter = 'no'">Pending <span class="c">{{ counts.no }}</span></button>
         </div>
@@ -51,6 +52,25 @@
           <button type="button" [class.on]="view === 'cards'" (click)="setView('cards')"><i class="fas fa-grip"></i> Cards</button>
           <button type="button" [class.on]="view === 'table'" (click)="setView('table')"><i class="fas fa-list"></i> Table</button>
         </div>
+      </div>
+
+      <!-- punched OT days not requested yet (old page: every row had its own Request button) -->
+      <div class="todo" *ngIf="todoShown.length">
+        <div class="todo-h"><i class="fas fa-hand-pointer"></i> Not requested yet · {{ todoShown.length }} {{ todoShown.length === 1 ? 'day' : 'days' }} you punched on</div>
+        <article class="tday" *ngFor="let d of todoShown; trackBy: tDate">
+          <div class="dbadge"><b>{{ dd(d.date) }}</b><span>{{ dow(d.date) }}</span><small>{{ monYr(d.date) }}</small></div>
+          <div class="tmain">
+            <div class="chips">
+              <span class="chip none">Not requested</span>
+              <span class="chip" [ngClass]="allowClass(d.punches)">{{ allowLabel(d.punches) }}</span>
+              <span class="chip info" *ngIf="d.special">{{ d.special }}</span>
+            </div>
+            <ng-container *ngTemplateOutlet="punchBar; context: { $implicit: d.punches }"></ng-container>
+            <div class="fine">{{ d.punches.length }} {{ d.punches.length === 1 ? 'punch' : 'punches' }} · {{ work(d.punches) }} between punches
+              · DPR <b [class.miss]="!dprOf(d)">{{ dprOf(d) ? hm(dprOf(d)) : 'missing' }}</b><ng-container *ngIf="dprLine(d)"> — {{ dprLine(d) }}</ng-container></div>
+          </div>
+          <button type="button" class="btn primary sm" (click)="openNew(d.date)"><i class="fas fa-paper-plane"></i> Request</button>
+        </article>
       </div>
 
       <!-- cards -->
@@ -73,7 +93,7 @@
             <div class="rfoot">
               <div class="hod"><span class="av sm" [style.--h]="hueOf(r.hodId)">{{ ini(r.hodName) }}</span><div>{{ r.hodName }}<small>Head of department</small></div></div>
               <div class="steps" aria-label="Approval progress">
-                <ng-container *ngFor="let s of steps(r); let k = index">
+                <ng-container *ngFor="let s of steps(r); let k = index; trackBy: tIdx">
                   <span class="ln" *ngIf="k" [class.done]="s.cls === 'done' || s.cls === 'cur'"></span>
                   <span class="s" [ngClass]="s.cls"><i>{{ s.cls === 'done' ? '✓' : s.cls === 'bad' ? '✕' : '' }}</i><span>{{ s.short }}</span></span>
                 </ng-container>
@@ -84,32 +104,35 @@
       </div>
 
       <!-- table -->
-      <div class="tablewrap" *ngIf="list.length && view === 'table'">
+      <div class="tablewrap rt-wrap" *ngIf="list.length && view === 'table'">
         <table>
           <thead><tr><th>Date</th><th>Punches</th><th>Task</th><th>Status</th><th>Allowance</th><th>Brief</th><th>Worked hr</th><th>HOD</th><th>HOD remark</th><th>Operations remark</th></tr></thead>
           <tbody>
             <tr *ngFor="let r of list" tabindex="0" (click)="openDetail(r)" (keydown.enter)="openDetail(r)">
               <td style="white-space:nowrap"><b>{{ dd(r.date) }} {{ monYr(r.date) }}</b><br><span class="fine">{{ dayName(r.date) }}</span></td>
               <td><div class="punch" *ngFor="let p of r.punches; let k = index" [class.out]="k % 2"><i></i>{{ p }}</div></td>
-              <td>{{ r.task || '—' }}</td>
+              <td class="rt-task"><span class="rt-clamp c2" [title]="r.task || ''">{{ r.task || '—' }}</span></td>
               <td><span class="chip" [ngClass]="stageClass(r)">{{ stageLabel(r) }}</span></td>
               <td><span class="chip" [ngClass]="allowClass(r.punches)">{{ allowOf(r.punches) === 'none' ? 'Not eligible' : (allowOf(r.punches) === 'full' ? 'Full day' : 'Half day') }}</span></td>
-              <td style="max-width:360px">{{ r.brief }}</td>
+              <td class="rt-brief"><span class="rt-clamp c3" [title]="r.brief || ''">{{ r.brief ? briefShort(r.brief) : '—' }}</span></td>
               <td><b>{{ hhmm(r.worked) }}</b></td>
-              <td>{{ r.hodName }}</td>
-              <td>{{ r.hodRemark || '—' }}</td>
-              <td>{{ r.opsRemark || '—' }}</td>
+              <td class="rt-hod"><span class="rt-clamp c2" [title]="r.hodName || ''">{{ r.hodName }}</span></td>
+              <td class="rt-rem"><span class="rt-clamp c2" [title]="r.hodRemark || ''">{{ r.hodRemark || '—' }}</span></td>
+              <td class="rt-rem"><span class="rt-clamp c2" [title]="r.opsRemark || ''">{{ r.opsRemark || '—' }}</span></td>
             </tr>
           </tbody>
         </table>
       </div>
 
       <!-- empty -->
-      <div class="empty" *ngIf="!list.length">
+      <div class="empty" *ngIf="loading && !list.length">
+        <div class="ill"><i class="fas fa-spinner fa-spin"></i></div>
+        <b>Loading your OT days…</b>
+      </div>
+      <div class="empty" *ngIf="!loading && !list.length && !todoShown.length">
         <div class="ill"><i class="fas fa-stopwatch"></i></div>
-        <b>{{ monthReqs.length ? 'Nothing matches your filters' : 'No OT requests this month' }}</b>
-        <div>{{ monthReqs.length ? 'Try clearing the search or switching the filter.' : 'Worked on a Saturday or a special working day? Log it to be considered for the allowance.' }}</div>
-        <button type="button" class="btn primary" *ngIf="!monthReqs.length && isOpen" (click)="openNew()"><i class="fas fa-plus"></i> Request OT</button>
+        <b>{{ monthReqs.length ? 'Nothing matches your filters' : 'No OT days this month' }}</b>
+        <div>{{ monthReqs.length ? 'Try clearing the search or switching the filter.' : 'No punches were found on a Saturday or special working day in ' + monthLabel + ' — those are the days OT can be requested for.' }}</div>
       </div>
     </section>
     <!-- ═══ calendar + allowance ═══ -->
@@ -119,7 +142,7 @@
           <div class="legend"><span><i style="background:#14b8a6"></i>Approved</span><span><i style="background:#f5b84a"></i>Pending</span><span><i style="background:#f87171"></i>Rejected</span><span><i class="can"></i>Can request</span></div></div>
         <div class="cal">
           <div class="dn" *ngFor="let d of dows; let i = index" [class.we]="weekend.includes(i)">{{ d }}</div>
-          <ng-container *ngFor="let c of cal">
+          <ng-container *ngFor="let c of cal; trackBy: tIdx">
             <div class="day pad" *ngIf="c.pad"></div>
             <button type="button" class="day" *ngIf="!c.pad" [ngClass]="dayCls(c)" [class.we]="c.we" [class.today]="c.today" [class.sel]="detail?.date === c.iso"
                     (click)="clickDay(c)" [attr.aria-label]="long(c.iso) + (c.req ? ', OT ' + hhmm(c.req.worked) : '')">
@@ -162,8 +185,8 @@
 <ng-template #punchBar let-p>
   <div class="tl" aria-label="Punch timeline">
     <i class="gridl" *ngFor="let g of grid" [style.left.%]="g"></i>
-    <i class="seg-b" *ngFor="let s of barOf(p).segs" [style.left.%]="s.l" [style.width.%]="s.w" [title]="s.t"></i>
-    <i class="pt" *ngFor="let s of barOf(p).pts" [style.left.%]="s.l" [title]="s.t"></i>
+    <i class="seg-b" *ngFor="let s of barOf(p).segs; trackBy: tIdx" [style.left.%]="s.l" [style.width.%]="s.w" [title]="s.t"></i>
+    <i class="pt" *ngFor="let s of barOf(p).pts; trackBy: tIdx" [style.left.%]="s.l" [title]="s.t"></i>
   </div>
   <div class="ticks"><span *ngFor="let t of ticks">{{ t }}</span></div>
 </ng-template>
@@ -178,6 +201,7 @@
       <div class="chips" style="margin-bottom:16px">
         <span class="chip" [ngClass]="stageClass(r)">{{ stageLabel(r) }}</span>
         <span class="chip" [ngClass]="allowClass(r.punches)">{{ allowLabel(r.punches) }}</span>
+        <span class="chip none" *ngIf="r.oldRef" title="Requested in the old portal">Old portal</span>
       </div>
       <div class="box2">
         <div class="ph" style="margin-bottom:10px"><div><b>Punch timeline</b><div class="fine">{{ r.punches.length }} punches · {{ work(r.punches) }} between punches</div></div>
@@ -189,7 +213,7 @@
       </div>
       <h4 class="sec">Approval progress</h4>
       <div class="vsteps">
-        <div class="vs" *ngFor="let s of vsteps(r); let k = index" [ngClass]="s.cls"><i>{{ s.cls === 'done' ? '✓' : s.cls === 'bad' ? '✕' : k + 1 }}</i><div><b>{{ s.label }}</b><span>{{ s.sub }}</span></div></div>
+        <div class="vs" *ngFor="let s of vsteps(r); let k = index; trackBy: tIdx" [ngClass]="s.cls"><i>{{ s.cls === 'done' ? '✓' : s.cls === 'bad' ? '✕' : k + 1 }}</i><div><b>{{ s.label }}</b><span>{{ s.sub }}</span></div></div>
       </div>
       <dl class="kv">
         <dt>Task</dt><dd>{{ r.task || '—' }}</dd>
@@ -199,6 +223,21 @@
         <dt>Operations</dt><dd>{{ r.opsRemark || '—' }}</dd>
         <dt>Brief</dt><dd>{{ r.brief }}</dd>
       </dl>
+      <div class="sec-act" style="margin-top:10px" *ngIf="r.tasks.length">
+        <span class="fine">Need the DPR text for your records?</span>
+        <button type="button" class="btn sm" (click)="copyDpr(r)" title="Copy the DPR as text"><i class="fas fa-copy"></i> Copy DPR</button>
+      </div>
+
+      <h4 class="sec">History</h4>
+      <p class="fine" *ngIf="historyState === 'loading'"><i class="fas fa-spinner fa-spin"></i> Loading…</p>
+      <p class="fine" *ngIf="historyState === 'error'">The history could not be loaded.</p>
+      <ol class="olog" *ngIf="historyState === 'idle' && history.length">
+        <li *ngFor="let h of history" [ngClass]="logCls(h.action)">
+          <i></i>
+          <div><b>{{ logLabel(h.action) }}</b><span>{{ h.who }}<ng-container *ngIf="h.on"> · {{ stamp(h.on) }}</ng-container></span>
+            <q *ngIf="h.note">{{ h.note }}</q></div>
+        </li>
+      </ol>
     </div>
     <div class="sf" *ngIf="canCancel(r) || canAgain(r)">
       <button type="button" class="btn danger" *ngIf="canCancel(r)" (click)="cancel(r)"><i class="fas fa-xmark"></i> Cancel request</button>
@@ -207,55 +246,134 @@
   </aside>
 </ng-container>
 
-<!-- ═══ new request sheet ═══ -->
+<!-- ═══ new request sheet (modern, 2026-11-23) ═══ -->
 <ng-container *ngIf="newOpen">
   <div class="ov" (click)="closeNew()"></div>
-  <form class="sheet ox" role="dialog" aria-modal="true" aria-labelledby="otNT" (ngSubmit)="submit()" novalidate>
-    <div class="sh"><div><h3 id="otNT">Request OT</h3><small>Your HOD will verify and approve it.</small></div>
-      <button type="button" class="x" (click)="closeNew()" aria-label="Close"><i class="fas fa-xmark"></i></button></div>
-    <div class="sb">
-      <div class="callout"><i class="fas fa-circle-info"></i><span>Proper punching and a DPR entry are mandatory for the date.</span></div>
+  <form class="sheet ox rq" role="dialog" aria-modal="true" aria-labelledby="otNT" (ngSubmit)="submit()" novalidate>
+    <!-- header: gradient, icon, live progress -->
+    <div class="rq-head">
+      <span class="rq-orb" aria-hidden="true"><i></i><i></i></span>
+      <div class="rq-top">
+        <span class="rq-ic"><i class="fas fa-business-time"></i></span>
+        <div class="rq-tt"><h3 id="otNT">Request overtime</h3><small>Pick the day, confirm your hours, tell your HOD what you did.</small></div>
+        <button type="button" class="rq-x" (click)="closeNew()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+      </div>
+      <div class="rq-steps" aria-label="Progress">
+        <div class="rq-step" *ngFor="let s of rqSteps; let k = index; trackBy: tIdx" [class.done]="s.done" [style.--k]="k">
+          <span><i class="fas" [ngClass]="s.done ? 'fa-check' : s.icon"></i></span><b>{{ s.label }}</b>
+        </div>
+      </div>
+      <div class="rq-bar"><i [style.width.%]="rqPct"></i></div>
+    </div>
 
-      <div class="fld"><label for="otDate">OT date</label>
-        <input class="inp" type="date" id="otDate" name="date" [(ngModel)]="form.date" (ngModelChange)="form.hour = ''; onDate()" [min]="minDate" [max]="maxDate">
-        <div class="err">{{ errors['date'] }}</div></div>
+    <div class="sb rq-body">
+      <!-- 1. the day -->
+      <section class="rq-sec" style="--d:0">
+        <div class="rq-sh"><span class="n">1</span><div><b>Which day did you work?</b><small>Saturdays and special working days you punched on</small></div></div>
+        <div class="rq-days" role="radiogroup" aria-label="OT day">
+          <button type="button" class="rq-day" *ngFor="let p of pickable; let k = index; trackBy: tIso" role="radio" [attr.aria-checked]="form.date === p.iso"
+                  [class.on]="form.date === p.iso" [class.off]="!p.ok" [disabled]="!p.ok" (click)="pickDay(p.iso, p.ok)" [style.--k]="k"
+                  [title]="p.ok ? p.label : 'No punches on this day — it cannot be requested'">
+            <small>{{ p.dow }}</small><b>{{ p.d }}</b><em>{{ p.mon }}</em>
+            <span class="pn" [ngClass]="'a-' + p.allow">{{ p.ok ? p.n + (p.n === 1 ? ' punch' : ' punches') : 'No punches' }}</span>
+            <i class="sp" *ngIf="p.special" [title]="p.special"><i class="fas fa-star"></i></i>
+          </button>
+        </div>
+        <div class="err">{{ errors['date'] }}</div>
+      </section>
 
-      <div class="detect">
-        <ng-container *ngIf="!form.date"><div class="t">Detected punches</div><div class="fine">Pick a date to see your punches and the allowance you may qualify for.</div></ng-container>
+      <!-- 2. what the punches say -->
+      <section class="rq-sec rq-detect" style="--d:1" [ngClass]="picked?.punches?.length ? 'a-' + allowOf(picked!.punches) : 'a-empty'">
+        <ng-container *ngIf="!form.date">
+          <div class="rq-empty"><i class="fas fa-fingerprint"></i><span>Pick a day to see your punches and the allowance you may qualify for.</span></div>
+        </ng-container>
         <ng-container *ngIf="form.date && (!picked || !picked.punches.length)">
-          <div class="t">Detected punches <span class="chip warn">None found</span></div>
-          <div class="fine">No punches were found for {{ long(form.date) }}. Without proper punching the allowance cannot be granted.</div>
+          <div class="rq-empty bad"><i class="fas fa-triangle-exclamation"></i><span>No punches were found for {{ long(form.date) }}. Without proper punching the allowance cannot be granted.</span></div>
         </ng-container>
         <ng-container *ngIf="picked && picked.punches.length">
-          <div class="t">Detected punches <span class="chip" [ngClass]="allowClass(picked.punches)">{{ allowLabel(picked.punches) }}</span></div>
+          <div class="rq-dhead">
+            <div class="rq-badge"><i class="fas" [ngClass]="allowOf(picked.punches) === 'full' ? 'fa-sun' : allowOf(picked.punches) === 'half' ? 'fa-circle-half-stroke' : 'fa-ban'"></i></div>
+            <div class="grow"><b>{{ allowLabel(picked.punches) }}</b><small>{{ long(form.date) }}{{ pickedSpecial ? ' · ' + pickedSpecial : '' }}</small></div>
+            <div class="rq-big"><b>{{ work(picked.punches) }}</b><small>between punches</small></div>
+          </div>
           <ng-container *ngTemplateOutlet="punchBar; context: { $implicit: picked.punches }"></ng-container>
-          <div class="fine" style="margin-top:8px">{{ picked.punches.length }} punches · {{ work(picked.punches) }} between punches{{ pickedSpecial ? ' · ' + pickedSpecial : '' }}</div>
-          <ul class="checks mini"><li *ngFor="let c of checksOf(picked)" [class.yes]="c.ok" [class.no]="!c.ok"><i class="fas" [ngClass]="c.ok ? 'fa-circle-check' : 'fa-circle-xmark'"></i>{{ c.text }}</li></ul>
+          <ul class="rq-checks"><li *ngFor="let c of checksOf(picked); let k = index; trackBy: tIdx" [class.yes]="c.ok" [class.no]="!c.ok" [style.--k]="k">
+            <i class="fas" [ngClass]="c.ok ? 'fa-circle-check' : 'fa-circle-xmark'"></i>{{ c.text }}</li></ul>
         </ng-container>
-      </div>
+      </section>
 
-      <div class="row2">
-        <div class="fld"><label for="otHour">Worked hours (HH:MM)</label>
-          <input class="inp" type="time" id="otHour" name="hour" [(ngModel)]="form.hour" (ngModelChange)="submitted && validate()"><div class="err">{{ errors['hour'] }}</div></div>
-        <div class="fld"><label for="otHod">HOD</label>
-          <select class="inp" id="otHod" name="hod" [(ngModel)]="form.hodId" (ngModelChange)="submitted && validate()">
-            <option value="" disabled>Select your HOD</option>
-            <option *ngFor="let h of hods" [value]="h.id">{{ h.name }}</option>
-          </select><div class="err">{{ errors['hod'] }}</div></div>
-      </div>
-      <div class="fld"><label for="otTask">Task</label>
-        <input class="inp" type="text" id="otTask" name="task" maxlength="80" [(ngModel)]="form.task" placeholder="e.g. Exit form module"></div>
-      <div class="fld"><label for="otBrief">Brief of work done</label>
-        <textarea class="inp" id="otBrief" name="brief" [maxlength]="briefMax" [(ngModel)]="form.brief" (ngModelChange)="submitted && validate()" placeholder="Describe what you completed during the overtime…"></textarea>
-        <div class="hint"><span class="err">{{ errors['brief'] }}</span><span>{{ form.brief.length }} / {{ briefMax }}</span></div></div>
-      <label class="agree"><input type="checkbox" name="agree" [(ngModel)]="form.agree" (ngModelChange)="submitted && validate()">
-        <span>I confirm the hours are accurate and I have read the <a href="javascript:void(0)" (click)="policyOpen = true">OT guidelines</a>.</span></label>
+      <!-- 3. hours + HOD -->
+      <section class="rq-sec" style="--d:2">
+        <div class="rq-sh"><span class="n">2</span><div><b>Hours and approver</b><small>Filled from your punches — correct it if needed</small></div></div>
+        <div class="row2">
+          <div class="fld"><label for="otHour">Worked hours</label>
+            <div class="rq-in"><i class="fas fa-clock"></i><input class="inp" type="time" id="otHour" name="hour" [(ngModel)]="form.hour" (ngModelChange)="submitted && validate()"></div>
+            <div class="err">{{ errors['hour'] }}</div></div>
+          <div class="fld"><label for="otHod">HOD</label>
+            <button type="button" class="hp-btn" id="otHod" [class.open]="hodOpen" [class.empty]="!hodPicked" (click)="toggleHod()"
+                    [attr.aria-expanded]="hodOpen" aria-controls="otHodList">
+              <span class="av sm" *ngIf="hodPicked" [style.--h]="hueOf(hodPicked.id)">{{ ini(hodPicked.name) }}</span>
+              <i class="fas fa-user-tie hp-ic" *ngIf="!hodPicked"></i>
+              <span class="hp-tx"><b>{{ hodPicked?.name || 'Select your HOD' }}</b><small *ngIf="hodPicked?.depts">{{ hodPicked?.depts }}</small></span>
+              <i class="fas fa-chevron-down hp-chev"></i>
+            </button>
+            <div class="err">{{ errors['hod'] }}</div></div>
+        </div>
+        <!-- full-width panel under the row: it lives inside the sheet, so nothing is cut off -->
+        <div class="hp-pop" id="otHodList" *ngIf="hodOpen" role="listbox" aria-label="Choose your HOD">
+          <label class="hp-search"><i class="fas fa-magnifying-glass"></i>
+            <input type="search" [(ngModel)]="hodQ" name="hodQ" placeholder="Search name, ID or department" aria-label="Search HOD" autofocus (keydown.enter)="pickFirstHod($event)"></label>
+          <div class="hp-meta">{{ hodShown.length }} of {{ hods.length }} HODs</div>
+          <div class="hp-list">
+            <button type="button" class="hp-item" *ngFor="let h of hodShown; let k = index; trackBy: tHod" role="option"
+                    [class.on]="h.id === form.hodId" [attr.aria-selected]="h.id === form.hodId" (click)="pickHod(h.id)" [style.--k]="k">
+              <span class="av sm" [style.--h]="hueOf(h.id)">{{ ini(h.name) }}</span>
+              <span class="hp-tx"><b>{{ h.name }}</b><small>{{ h.id }}<ng-container *ngIf="h.depts"> · {{ h.depts }}</ng-container></small></span>
+              <span class="hp-tag" *ngIf="h.isDefault">Suggested</span>
+              <i class="fas fa-check hp-ok" *ngIf="h.id === form.hodId"></i>
+            </button>
+            <p class="hp-none" *ngIf="!hodShown.length">No HOD matches “{{ hodQ }}”.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. brief -->
+      <section class="rq-sec" style="--d:3">
+        <div class="rq-sh"><span class="n">3</span><div><b>What did you do?</b><small>Your HOD reads this before approving</small></div>
+          <button type="button" class="rq-dpr" *ngIf="picked?.tasks?.length" (click)="fillBriefFromDpr()" title="Put this day's DPR into the brief">
+            <i class="fas fa-wand-magic-sparkles"></i> Fill from DPR</button></div>
+        <div class="rq-brief" [class.auto]="briefFromDpr && form.brief">
+          <textarea class="inp" id="otBrief" name="brief" rows="5" [maxlength]="briefMax" [(ngModel)]="form.brief" (ngModelChange)="onBriefInput()"
+                    placeholder="Describe what you completed during the overtime…" aria-label="Brief of work done"></textarea>
+          <span class="rq-auto" *ngIf="briefFromDpr && form.brief"><i class="fas fa-wand-magic-sparkles"></i> From your DPR — edit before submitting</span>
+        </div>
+        <div class="rq-meter" [class.ok]="form.brief.trim().length >= 30"><i [style.width.%]="form.brief.length / briefMax * 100"></i></div>
+        <div class="hint"><span class="err">{{ errors['brief'] }}</span><span>{{ form.brief.trim().length < 30 ? (30 - form.brief.trim().length) + ' more characters needed' : form.brief.length + ' / ' + briefMax }}</span></div>
+      </section>
+
+      <!-- 5. confirm -->
+      <label class="rq-agree" style="--d:4" [class.on]="form.agree">
+        <input type="checkbox" name="agree" [(ngModel)]="form.agree" (ngModelChange)="submitted && validate()">
+        <span class="tg" aria-hidden="true"><i></i></span>
+        <span>I confirm the hours are accurate and I have read the <a href="javascript:void(0)" (click)="$event.preventDefault(); policyOpen = true">OT guidelines</a>.</span>
+      </label>
       <div class="err">{{ errors['agree'] }}</div>
     </div>
-    <div class="sf"><button type="button" class="btn" (click)="closeNew()">Cancel</button><button type="submit" class="btn primary"><i class="fas fa-paper-plane"></i> Submit request</button></div>
+
+    <!-- footer: summary + submit -->
+    <div class="sf rq-foot">
+      <div class="rq-sum" *ngIf="form.date">
+        <b>{{ short(form.date) }}</b>
+        <span>{{ form.hour || '—:—' }} h<ng-container *ngIf="hodName"> · {{ hodName }}</ng-container></span>
+      </div>
+      <span class="grow"></span>
+      <button type="button" class="btn" (click)="closeNew()">Cancel</button>
+      <button type="submit" class="btn primary rq-go" [disabled]="saving">
+        <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i> {{ saving ? 'Sending…' : 'Submit request' }}
+      </button>
+    </div>
   </form>
 </ng-container>
-
 <!-- ═══ guidelines ═══ -->
 <ng-container *ngIf="policyOpen">
   <div class="ov" (click)="policyOpen = false"></div>

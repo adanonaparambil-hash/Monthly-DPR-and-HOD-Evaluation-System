@@ -614,3 +614,166 @@
   .lv-flow-steps li.set:not(:last-child)::after { border-left-style: solid; border-left-color: color-mix(in srgb, var(--lv-green) 55%, var(--lv-line)); }
   .lv-flow-steps b { white-space: normal; }
 }
+
+/* ── edit mode ──────────────────────────────────────────────────────────── */
+.lv-editbar { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 16px;
+  border-left: 4px solid var(--lv-amber); background: var(--lv-amber-t); }
+.lv-editbar > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lv-editbar b { font-size: 15px; color: var(--lv-ink); }
+.lv-editbar small { font-size: 12.5px; color: var(--lv-mute); }
+.lv-editbar .lv-sh-ic { color: var(--lv-amber); }
+.lv-file-current { margin-bottom: 8px; border-style: dashed; background: var(--lv-soft); }
+.lv-file-current .lv-file-ic { color: #e11d48; }
+@media (max-width: 640px) {
+  .lv-editbar { flex-wrap: wrap; }
+  .lv-editbar .lv-btn { width: 100%; }
+}
+
+/* contact number hint */
+.lv-note { font-size: 12.5px; color: var(--lv-mute); }
+
+/* ═══ Responsiveness by AVAILABLE width (2026-12-07) ═══════════════════════
+   The rules above follow the screen width, but the form column is far narrower
+   than the screen (sidebar + summary column): on a 1920 screen at 125 % zoom the
+   approver chip was squeezed to ~50px and the facts strip cut off email /
+   designation / service. These container queries follow the real width of the
+   page (.lv) and of the form column (.lv-main), so every part fits on any screen
+   and any zoom. Appended last on purpose: they win over the screen-width rules. */
+.lv { container: lv / inline-size; }
+.lv-main { container: lvmain / inline-size; }
+
+/* page: form + side column only while the form keeps ≥ ~660px */
+.lv-grid { grid-template-columns: minmax(0, 1fr) clamp(300px, 30%, 400px); }
+@container lv (max-width: 999px) {
+  .lv-grid { grid-template-columns: minmax(0, 1fr); }
+  .lv-side-col { position: static; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@container lv (max-width: 680px) {
+  .lv-side-col { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* facts strip: column count follows the card width; values wrap instead of being cut */
+.lv-me-facts { grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; }
+.lv-me-facts > div,
+.lv-me-facts > div:first-child,
+.lv-me-facts > div:nth-child(n) {
+  padding: 14px 18px;
+  border: 0;
+  box-shadow: -1px 0 0 0 var(--lv-line2), 0 -1px 0 0 var(--lv-line2);   /* hairlines; the outer ones are clipped */
+}
+.lv-me-facts > div:last-child:nth-child(odd) { grid-column: auto; }
+.lv-me-facts dd { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; line-height: 1.35; }
+@container lvmain (max-width: 939px) { .lv-me-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container lvmain (max-width: 599px) {
+  .lv-me-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lv-me-facts > div, .lv-me-facts > div:first-child, .lv-me-facts > div:nth-child(n) { padding: 12px 16px; }
+  .lv-me-facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+@container lvmain (max-width: 299px) { .lv-me-facts { grid-template-columns: minmax(0, 1fr); } }
+
+/* approver: label · dropdown · chosen chip in one row only when there is room */
+.lv-me-appr { grid-template-columns: auto minmax(240px, 380px) minmax(0, 1fr); }
+.lv-appr-who { justify-self: stretch; }
+.lv-appr-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@container lvmain (max-width: 999px) {
+  .lv-me-appr { grid-template-columns: auto minmax(0, 1fr); }
+  .lv-appr-who { grid-column: 1 / -1; justify-self: start; }
+}
+@container lvmain (max-width: 599px) {
+  .lv-me-appr { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; gap: 12px; }
+  .lv-me-appr-lbl b, .lv-me-appr-lbl small { white-space: normal; }
+  .lv-appr-who { justify-self: stretch; border-radius: 14px; }
+}
+
+/* applicant header */
+@container lvmain (max-width: 599px) {
+  .lv-me::before { height: 70px; }
+  .lv-me-main { flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px 16px 14px; }
+  .lv-me-photo { flex-basis: 84px; width: 84px; height: 84px; }
+  .lv-eyebrow { top: 12px; right: 12px; }
+  .lv-me-id { padding-top: 0; }
+  .lv-me-id h1 { font-size: 20px; overflow-wrap: anywhere; }
+}
+
+/* form body */
+.lv-types { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+@container lvmain (max-width: 599px) {
+  .lv-form { padding: 4px 16px 16px; }
+  .lv-sec-req { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+  .lv-types { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .lv-type { min-height: 104px; padding: 12px; }
+}
+@container lvmain (max-width: 299px) { .lv-types { grid-template-columns: minmax(0, 1fr); } }
+
+.lv-row-dates { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(130px, 0.7fr); }
+.lv-row-dates .lv-f-days { grid-column: auto; }
+@container lvmain (max-width: 819px) {
+  .lv-row-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lv-row-dates .lv-f-days { grid-column: 1 / -1; }
+}
+@container lvmain (max-width: 559px) {
+  .lv-row, .lv-row-dates { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .lv-row-dates .lv-f-days { grid-column: auto; }
+}
+
+/* handover cards */
+.lv-ho-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.lv-ho-person { grid-column: auto; }
+.lv-ho-project { grid-column: 1; }
+.lv-ho-act { grid-column: 2 / -1; }
+@container lvmain (max-width: 899px) {
+  .lv-ho-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lv-ho-person, .lv-ho-project, .lv-ho-act { grid-column: 1 / -1; }
+}
+@container lvmain (max-width: 559px) {
+  .lv-ho-grid { grid-template-columns: minmax(0, 1fr); }
+  .lv-sec-top { flex-direction: column; gap: 0; }
+  .lv-ho-progress { margin: -6px 0 12px; }
+  .lv-ho-empty { flex-direction: column; align-items: flex-start; }
+  .lv-ho-empty .lv-btn { width: 100%; }
+  .lv-ho-head { flex-wrap: wrap; row-gap: 6px; padding: 10px 12px; gap: 10px; }
+  .lv-ho-tt { flex: 1 1 calc(100% - 100px); }
+  .lv-ho-x { order: 3; }
+  .lv-ho-state { order: 4; margin-left: 46px; padding: 3px 8px; }
+  .lv-ho-body { padding: 12px; }
+  .lv-pick-panel { width: 100%; min-width: 0; }
+}
+
+/* approval flow: 4 across → 2 × 2 → vertical timeline */
+.lv-flow-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lv-flow-steps li:nth-child(2)::after { display: block; }
+@container lvmain (max-width: 899px) {
+  .lv-flow-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
+  .lv-flow-steps li:nth-child(2)::after { display: none; }
+}
+@container lvmain (max-width: 519px) {
+  .lv-flow { padding: 14px; }
+  .lv-flow-steps { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
+  .lv-flow-steps li { flex-direction: row; align-items: flex-start; gap: 12px; }
+  .lv-flow-steps li:not(:last-child)::after, .lv-flow-steps li:nth-child(2)::after {
+    display: block; top: 40px; bottom: -14px; left: 18px; right: auto; border-top: 0; border-left: 2px dashed var(--lv-line);
+  }
+  .lv-flow-steps li.set:not(:last-child)::after { border-left-style: solid; border-left-color: color-mix(in srgb, var(--lv-green) 55%, var(--lv-line)); }
+  .lv-flow-steps b { white-space: normal; }
+}
+
+/* buttons */
+@container lvmain (max-width: 479px) {
+  .lv-actions { flex-direction: column-reverse; }
+  .lv-actions .lv-btn { width: 100%; height: 46px; }
+}
+
+/* phones: bigger touch targets, 16px inputs (no iOS zoom), slimmer page padding */
+@media (max-width: 560px) {
+  .lv { padding: 14px 12px 28px; }
+  .lv-grid, .lv-main, .lv-side-col { gap: 14px; }
+  .lv-sum, .lv-rules { padding: 16px; }
+  .lv-sum-list dd { white-space: normal; overflow-wrap: anywhere; }
+}
+
+/* long names (approver chip, handover title, flow steps, summary) wrap instead of ending in "…" */
+.lv-appr-who b,
+.lv-ho-tt b,
+.lv-flow-steps b,
+.lv-flow-steps div > span,
+.lv-sum-list dd { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }

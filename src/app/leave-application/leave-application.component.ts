@@ -9,7 +9,7 @@ import { AvatarUtil } from '../utils/avatar.util';
 import { LeaveViewComponent } from './leave-view/leave-view.component';
 
 /** One choice in a dropdown. `value` is what will be sent to the API later. */
-export interface LeaveOption { value: string; label: string; phone?: string; email?: string; }
+export interface LeaveOption { value: string; label: string; phone?: string; email?: string; kind?: string; }
 
 /** A leave type tile, with the extra rules that apply to it. */
 export interface LeaveTypeDef {
@@ -23,6 +23,10 @@ export interface LeaveTypeDef {
   requires?: 'ticket' | 'medical';
   /** At least one handover person is mandatory for this type. */
   handoverRequired?: boolean;
+  /** The rule it follows in TM_LEAVE_TYPE_MASTER (ANNUAL | SICK | GENERAL …). Defaults to value. */
+  ruleCode?: string;
+  /** The employee's Axpert leave code (MANUALLEAVEAPP_LIVE.LEAVECODE); absent on the fallback list. */
+  axpCode?: string;
 }
 
 /** One person taking over part of the work — each of them approves their own handover. */
@@ -103,6 +107,16 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
   /** ?leaveId=… — show that application instead of the form. */
   viewLeaveId: number | null = null;
   viewApprovalId: number | null = null;
+  /** ?edit=… — the form, filled with that application, saves changes instead of submitting. */
+  editLeaveId: number | null = null;
+  editLoading = false;
+  /** the document already stored with the application being edited (kept unless a new PDF is chosen) */
+  existingDoc: { name: string; category: string } | null = null;
+  /** Contact number while on leave — filled from the profile, editable (old portal rule). */
+  contactNumber = '';
+  contactTouched = false;
+  /** How far back a leave may start (same as the package, C_BACKDATE_DAYS). */
+  readonly backdateDays = 30;
   private formReady = false;
   notice: { kind: 'info' | 'error'; text: string } | null = null;
 
@@ -133,13 +147,68 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
       email: this.clean(u.email || u.emailId), phone: this.clean(u.phone),
       photo: this.clean(u.profileImageBase64) ? AvatarUtil.processProfileImage(u.profileImageBase64) : ''
     };
+    this.contactNumber = this.me.phone;
     this.subs.push(this.route.queryParamMap.subscribe(q => {
       const id = Number(q.get('leaveId'));
       const ap = Number(q.get('approvalID') || q.get('approvalId'));
+      const ed = Number(q.get('edit'));
       this.viewLeaveId = id > 0 ? id : null;
       this.viewApprovalId = ap > 0 ? ap : null;
-      if (!this.viewLeaveId) { this.initForm(); }
+      const nextEdit = !this.viewLeaveId && ed > 0 ? ed : null;
+      if (nextEdit !== this.editLeaveId) { this.reset(); this.existingDoc = null; }
+      this.editLeaveId = nextEdit;
+      if (!this.viewLeaveId) {
+        this.initForm();
+        if (this.editLeaveId) { this.loadForEdit(this.editLeaveId); }
+      }
     }));
+  }
+
+  /** Fill the form with an application the user may still edit (nobody has acted on it yet). */
+  private loadForEdit(leaveId: number): void {
+    this.editLoading = true;
+    this.notice = null;
+    this.subs.push(this.api.GetLeaveById(leaveId).subscribe({
+      next: (res: any) => {
+        this.editLoading = false;
+        const d = res?.success ? res.data : null;
+        const l = d?.leave;
+        if (!l) { this.notice = { kind: 'error', text: res?.message || 'This leave application could not be loaded.' }; return; }
+        if ((d.canEdit || '').toString().toUpperCase() !== 'Y') {
+          this.notice = { kind: 'error', text: 'This application can no longer be edited — an approver has already acted on it, or it is not yours.' };
+          return;
+        }
+        const day = (v: unknown) => (v ?? '').toString().slice(0, 10);
+        this.leaveType = (l.axpLeaveCode || l.leaveType || '').toString().trim().toUpperCase();
+        this.fromDate = day(l.fromDate);
+        this.toDate = day(l.toDate);
+        this.reason = (l.reason || '').toString();
+        this.travelRoute = (l.travelRoute || '').toString();
+        this.approvedBy = (l.approverId || '').toString().trim();
+        this.contactNumber = (l.contactNumber || '').toString().trim();
+        this.contactTouched = true;
+        this.handovers = (d.handovers || []).map((h: any) => ({
+          empId: (h.rpersonEmpId || '').toString().trim(), name: (h.rpersonName || h.rpersonEmpId || '').toString(),
+          phone: (h.rpersonPhone || '').toString(), email: (h.rpersonEmail || '').toString(),
+          project: (h.project || '').toString(), activities: (h.activities || '').toString(), remarks: (h.remarks || '').toString()
+        }));
+        this.existingDoc = l.fileName ? { name: l.fileName.toString(), category: (l.docCategory || 'OTHER').toString().toUpperCase() } : null;
+      },
+      error: () => { this.editLoading = false; this.notice = { kind: 'error', text: 'This leave application could not be loaded. Please try again.' }; }
+    }));
+  }
+
+  /** The stored document, when it still fits this slot and no new file was chosen. */
+  existingFor(slot: LeaveFileSlot): { name: string; category: string } | null {
+    const d = this.existingDoc;
+    return d && !this.files[slot] && d.category === slot.toUpperCase() ? d : null;
+  }
+
+  cancelEdit(): void {
+    const id = this.editLeaveId;
+    this.reset();
+    this.existingDoc = null;
+    this.router.navigate(['/leave-application'], id ? { queryParams: { leaveId: id } } : {});
   }
 
   /** The form's lists load once, and only when the form is actually shown. */
@@ -178,6 +247,7 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
           email: pick(d.email, this.me.email), phone: pick(d.phone || d.telephone, this.me.phone),
           photo: this.clean(d.profileImageBase64) ? AvatarUtil.processProfileImage(d.profileImageBase64) : this.me.photo
         };
+        if (!this.contactTouched && !this.editLeaveId) { this.contactNumber = this.me.phone; }
       },
       error: () => { /* keep the session values */ }
     }));
@@ -201,6 +271,28 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
   /** Same source as the Exit Form's "HOD Name" dropdown. */
   loadApprovers(): void {
     this.approversState = 'loading';
+    // HODs + site in-charges (old portal list); the HOD master alone if that call fails
+    this.subs.push(this.api.GetLeaveApprovers().subscribe({
+      next: (res: any) => {
+        const rows: any[] = res?.success && Array.isArray(res.data) ? res.data : [];
+        if (!rows.length) { this.loadHodApprovers(); return; }
+        const kinds = new Map(rows.map(r => [(r.idValue || '').toString().trim(), (r.kind || 'HOD').toString().toUpperCase()] as [string, string]));
+        this.approvers = this.toOptions(rows)
+          .map(o => ({ ...o, kind: kinds.get(o.value) || 'HOD' }))
+          // the whole list as the table holds it — an HOD may pick himself (2026-12-07, user request)
+          .sort((a, b) => a.label.localeCompare(b.label));
+        this.approversState = 'ready';
+      },
+      error: () => this.loadHodApprovers()
+    }));
+  }
+
+  /** Approver's role, as shown under the name. */
+  approverKind(id: string): string {
+    return this.approvers.find(o => o.value === id)?.kind === 'SIC' ? 'Site in-charge' : 'HOD';
+  }
+
+  private loadHodApprovers(): void {
     this.subs.push(this.api.GetHodMasterList().subscribe({
       next: (res: any) => {
         const rows: any[] = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
@@ -212,11 +304,51 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * The rules live in TM_LEAVE_TYPE_MASTER: names, notice days, required document and the
-   * handover rule come from there; icons and hints stay here. The built-in list is kept if
-   * the call fails, so the form always works.
+   * The employee's own Axpert leave codes (as the old portal listed them), each following a
+   * rule of TM_LEAVE_TYPE_MASTER (ANNUAL / SICK / GENERAL). If that list is empty or the call
+   * fails, the generic types of TM_LEAVE_TYPE_MASTER are used, then the built-in list.
    */
   private loadLeaveTypes(): void {
+    this.subs.push(this.api.GetMyLeaveTypes().subscribe({
+      next: (res: any) => {
+        const rows: any[] = res?.success && Array.isArray(res.data) ? res.data : [];
+        if (!rows.length) { this.loadGenericLeaveTypes(); return; }
+        const byCode = new Map(this.leaveTypes.map(t => [t.value, t] as [string, LeaveTypeDef]));
+        this.leaveTypes = rows.map(r => {
+          const axp = (r.axpLeaveCode || '').toString().trim().toUpperCase();
+          const rule = (r.leaveTypeCode || 'GENERAL').toString().trim().toUpperCase();
+          const desc = (r.axpLeaveDesc || axp).toString().trim();
+          const doc = (r.requiredDoc || '').toString().trim().toUpperCase();
+          const requires: LeaveTypeDef['requires'] = doc === 'TICKET' ? 'ticket' : doc === 'MEDICAL' ? 'medical' : undefined;
+          const noticeDays = Number(r.noticeDays) || 0;
+          const handoverRequired = (r.handoverRequired || '').toString().trim().toUpperCase() === 'Y';
+          const hint = [noticeDays ? noticeDays + ' days notice' : '', requires === 'ticket' ? 'ticket' : requires === 'medical' ? 'Medical certificate' : '', handoverRequired ? 'handover' : ''].filter(Boolean).join(' · ');
+          return {
+            value: axp, label: this.tc(desc), icon: byCode.get(rule)?.icon ?? this.iconFor(desc),
+            hint: hint || axp, noticeDays: noticeDays || undefined, requires, handoverRequired,
+            ruleCode: rule, axpCode: axp
+          } as LeaveTypeDef;
+        }).filter(t => !!t.value);
+      },
+      error: () => this.loadGenericLeaveTypes()
+    }));
+  }
+
+  private iconFor(desc: string): string {
+    const d = desc.toUpperCase();
+    if (/SICK|MEDIC/.test(d)) { return 'fa-notes-medical'; }
+    if (/ANNUAL|VACATION/.test(d)) { return 'fa-umbrella-beach'; }
+    if (/EMERGENC/.test(d)) { return 'fa-plane-departure'; }
+    if (/MATERN|PATERN/.test(d)) { return 'fa-baby'; }
+    if (/COMP|OFF/.test(d)) { return 'fa-business-time'; }
+    if (/STUDY|EXAM|CME|EDUCAT/.test(d)) { return 'fa-graduation-cap'; }
+    if (/HAJ|UMRAH|BEREAV|COMPASS|DEATH/.test(d)) { return 'fa-hands-praying'; }
+    if (/UNPAID|LOSS|LOP/.test(d)) { return 'fa-wallet'; }
+    return 'fa-calendar-days';
+  }
+
+  /** Fallback: the generic types of TM_LEAVE_TYPE_MASTER (no Axpert code). */
+  private loadGenericLeaveTypes(): void {
     this.subs.push(this.api.GetLeaveTypes().subscribe({
       next: (res: any) => {
         const rows: any[] = res?.success && Array.isArray(res.data) ? res.data : [];
@@ -235,10 +367,10 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
             return {
               value: code, label: (r.leaveTypeName || base?.label || code).toString(),
               icon: base?.icon ?? 'fa-calendar-days', hint: hint || 'Leave',
-              noticeDays: noticeDays || undefined, requires, handoverRequired
+              noticeDays: noticeDays || undefined, requires, handoverRequired, ruleCode: code
             } as LeaveTypeDef;
           })
-          .filter(t => !!t.value);
+          .filter(t => !!t.value && t.value !== 'GENERAL');
       },
       error: () => { /* keep the built-in list */ }
     }));
@@ -325,6 +457,28 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
     return m ? new Date(m + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
   }
   get noticeError(): boolean { return !!this.minFrom && !!this.fromDate && this.fromDate < this.minFrom; }
+  /** Earliest first day at all: 30 days back (old portal date picker). */
+  get backdateMin(): string {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - this.backdateDays);
+    return this.iso(d);
+  }
+  get backdateMinText(): string {
+    return new Date(this.backdateMin + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  get backdateError(): boolean { return !!this.fromDate && this.fromDate < this.backdateMin; }
+  /** The date pickers' lower limit: the notice date when there is one, otherwise 30 days back. */
+  get earliestFrom(): string { return this.minFrom || this.backdateMin; }
+
+  /** Old portal rule: optional; digits, spaces and a leading +, at least 8 digits. */
+  get contactError(): string | null {
+    const v = (this.contactNumber || '').trim();
+    if (!v) { return null; }
+    if (!/^\+?[0-9 ]+$/.test(v)) { return 'Use digits, spaces and a leading + only.'; }
+    if (v.replace(/\D/g, '').length < 8) { return 'The contact number must have at least 8 digits.'; }
+    if (v.length > 20) { return 'The contact number is too long (20 characters at most).'; }
+    return null;
+  }
+  get contactShown(): string | null { return this.contactTouched || this.submitted ? this.contactError : null; }
 
   // ── handover cards (optional) ─────────────────────────────────────────────
   addHandover(): void {
@@ -438,10 +592,12 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
     if (!this.leaveType) { e['leaveType'] = 'Choose a leave type.'; }
     if (!this.fromDate) { e['fromDate'] = 'Choose the first day of leave.'; }
     else if (this.noticeError) { e['fromDate'] = `Apply at least ${this.typeDef?.noticeDays} days ahead — the earliest start is ${this.minFromText}.`; }
+    else if (this.backdateError) { e['fromDate'] = `Leave can start at most ${this.backdateDays} days back — the earliest start is ${this.backdateMinText}.`; }
+    if (this.contactError) { e['contactNumber'] = this.contactError; }
     if (!this.toDate) { e['toDate'] = 'Choose the last day of leave.'; }
     else if (this.dateOrderError) { e['toDate'] = 'The to date must be on or after the from date.'; }
-    if (this.needsTicket && !this.files.ticket) { e['ticket'] = 'Upload your air ticket for annual leave.'; }
-    if (this.needsMedical && !this.files.medical) { e['medical'] = 'Upload the medical certificate for sick leave.'; }
+    if (this.needsTicket && !this.files.ticket && !this.existingFor('ticket')) { e['ticket'] = 'Upload your air ticket for annual leave.'; }
+    if (this.needsMedical && !this.files.medical && !this.existingFor('medical')) { e['medical'] = 'Upload the medical certificate for sick leave.'; }
     if (this.needsHandover && !this.handovers.length) { e['handovers'] = 'Annual leave needs at least one handover person.'; }
     else if (this.handoversComplete !== this.handovers.length) {
       e['handovers'] = this.needsHandover ? 'Complete the details for every handover person.' : 'Complete the details for every handover person, or remove the card.';
@@ -454,9 +610,9 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
   // ── summary card ──────────────────────────────────────────────────────────
   /** Required items for the progress bar — grows with the leave type's own rules. */
   get requiredChecks(): boolean[] {
-    const c = [!!this.leaveType, !!this.fromDate && !this.noticeError, !!this.toDate && !this.dateOrderError, !!this.approvedBy];
-    if (this.needsTicket) { c.push(!!this.files.ticket); }
-    if (this.needsMedical) { c.push(!!this.files.medical); }
+    const c = [!!this.leaveType, !!this.fromDate && !this.noticeError && !this.backdateError, !!this.toDate && !this.dateOrderError, !!this.approvedBy];
+    if (this.needsTicket) { c.push(!!this.files.ticket || !!this.existingFor('ticket')); }
+    if (this.needsMedical) { c.push(!!this.files.medical || !!this.existingFor('medical')); }
     if (this.handovers.length || this.needsHandover) { c.push(!!this.handovers.length && this.handoversComplete === this.handovers.length); }
     return c;
   }
@@ -488,6 +644,10 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
   removeFile(slot: LeaveFileSlot): void { this.files = { ...this.files, [slot]: null }; }
   private takeFile(slot: LeaveFileSlot, f: File | null): void {
     if (!f) { return; }
+    if (!/\.pdf$/i.test(f.name) || (f.type && f.type !== 'application/pdf')) {
+      this.notice = { kind: 'error', text: `"${f.name}" is not a PDF. Only PDF documents can be attached.` };
+      return;
+    }
     if (f.size > this.maxFileMb * 1024 * 1024) {
       this.notice = { kind: 'error', text: `"${f.name}" is larger than ${this.maxFileMb} MB.` };
       return;
@@ -507,6 +667,8 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
     this.submitted = false;
     this.notice = null;
     this.pickerFor = null;
+    this.contactNumber = this.me.phone;
+    this.contactTouched = false;
   }
 
   private readFile(f: File): Promise<string> {
@@ -543,12 +705,13 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
 
     const request = {
       employeeId: this.me.empId,
-      leaveType: this.leaveType,
-      fromDate: this.fromDate,                  // yyyy-MM-dd, no time zone shift
+      leaveType: this.typeDef?.ruleCode || this.leaveType,     // the rule (ANNUAL / SICK / GENERAL)
+      axpLeaveCode: this.typeDef?.axpCode || null,            // the employee's Axpert code
+      fromDate: this.fromDate,                 // yyyy-MM-dd, no time zone shift
       toDate: this.toDate,
       reason: this.reason.trim() || null,
       travelRoute: this.needsTicket ? (this.travelRoute.trim() || null) : null,
-      contactNumber: this.me.phone || null,     // the phone on the applicant card
+      contactNumber: this.contactNumber.trim() || null,
       approverId: this.approvedBy,
       handovers: this.handovers.map(h => ({
         rpersonEmpId: h.empId, rpersonPhone: h.phone.trim(), rpersonEmail: h.email.trim(),
@@ -560,6 +723,28 @@ export class LeaveApplicationComponent implements OnInit, OnDestroy {
       fileBase64,
       baseurl: document.baseURI
     };
+
+    if (this.editLeaveId) {
+      const id = this.editLeaveId;
+      this.subs.push(this.api.UpdateLeaveApplication({ ...request, leaveId: id }).subscribe({
+        next: (res: any) => {
+          this.saving = false;
+          if (res?.success) {
+            Swal.fire({ icon: 'success', title: 'Application updated', text: `Application #${id} was saved and sent for approval again.`,
+              confirmButtonColor: '#10b981', confirmButtonText: 'View application' })
+              .then(() => { this.reset(); this.existingDoc = null; this.router.navigate(['/leave-application'], { queryParams: { leaveId: id } }); });
+          } else {
+            this.notice = { kind: 'error', text: res?.message || 'The application could not be updated.' };
+            setTimeout(() => this.host.nativeElement.querySelector('.lv-notice')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+          }
+        },
+        error: (err: any) => {
+          this.saving = false;
+          this.notice = { kind: 'error', text: err?.status === 413 ? 'The document is too large.' : 'The application could not be updated. Please try again.' };
+        }
+      }));
+      return;
+    }
 
     this.subs.push(this.api.SaveLeaveApplication(request).subscribe({
       next: (res: any) => {

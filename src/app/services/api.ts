@@ -577,6 +577,16 @@ export class Api {
   qaqcAccessSaveUserAccess(body: { userId: string; isAll: string; projectCodes: string[] }): Observable<any> { return this.http.post(`${this.apiUrl}/QaqcAccess/SaveUserAccess`, body); }
   qaqcAccessAuditLog(maxRows = 300): Observable<any> { return this.http.get(`${this.apiUrl}/QaqcAccess/AuditLog?maxRows=${maxRows}`); }
 
+  // ── System Master → DPR Hours Exceptions (lower daily DPR target for a few employees; acting user from the token, PKG_DPR_HRS_EXC) ──
+  dprHrsExcRights(): Observable<any> { return this.http.get(`${this.apiUrl}/DprHoursException/Rights`); }
+  dprHrsExcReasons(): Observable<any> { return this.http.get(`${this.apiUrl}/DprHoursException/Reasons`); }
+  dprHrsExcEmployees(search = ''): Observable<any> { return this.http.get(`${this.apiUrl}/DprHoursException/Employees?search=${encodeURIComponent(search)}`); }
+  dprHrsExcList(): Observable<any> { return this.http.get(`${this.apiUrl}/DprHoursException/List`); }
+  dprHrsExcSave(body: { excId: number | null; empId: string; dateFrom: string; dateTo: string; reasonCode: string; remarks: string | null }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/DprHoursException/Save`, body);
+  }
+  dprHrsExcCancel(body: { excId: number; note: string | null }): Observable<any> { return this.http.post(`${this.apiUrl}/DprHoursException/Cancel`, body); }
+
   // ── IT Admin → HOD Dashboard Access (other departments / Back Office view-only, linked people; the acting user comes from the token) ──
   hodDashAdminRights(): Observable<any> { return this.http.get(`${this.apiUrl}/HodDashAdmin/Rights`); }
   hodDashAdminOverview(): Observable<any> { return this.http.get(`${this.apiUrl}/HodDashAdmin/Overview`); }
@@ -636,6 +646,26 @@ export class Api {
     return this.http.get(`${this.apiUrl}/LeaveForm/GetLeaveTypes`);
   }
 
+  /** The signed-in employee's Axpert leave codes, each with the rule it follows. */
+  GetMyLeaveTypes(): Observable<any> {
+    return this.http.get(`${this.apiUrl}/LeaveForm/GetMyLeaveTypes`);
+  }
+
+  /** The employee withdraws their own pending application. */
+  WithdrawLeave(leaveId: number, reason: string | null): Observable<any> {
+    return this.http.post(`${this.apiUrl}/LeaveForm/WithdrawLeave`, { leaveId, reason });
+  }
+
+  /** "Approved by" list: HODs plus site in-charges (kind HOD | SIC). */
+  GetLeaveApprovers(): Observable<any> {
+    return this.http.get(`${this.apiUrl}/LeaveForm/GetLeaveApprovers`);
+  }
+
+  /** HR / Admin / Operations: send an approved leave to Axpert (MANUALLEAVEAPP_LIVE) again. */
+  RetryLeaveAxpert(leaveId: number): Observable<any> {
+    return this.http.post(`${this.apiUrl}/LeaveForm/RetryAxpert/${leaveId}`, {});
+  }
+
   /** Submit. The document travels as base64 inside the JSON. */
   SaveLeaveApplication(request: any): Observable<any> {
     return this.http.post(`${this.apiUrl}/LeaveForm/SaveLeaveApplication`, request);
@@ -658,6 +688,79 @@ export class Api {
   /** status: A approve | R reject (remarks required). */
   UpdateLeaveApproval(request: { approvalId: number; leaveId: number; status: 'A' | 'R'; remarks?: string; baseurl?: string }): Observable<any> {
     return this.http.post(`${this.apiUrl}/LeaveForm/UpdateLeaveApproval`, request);
+  }
+
+  /** Old leave requests (old portal / Axpert), read-only. scope: M mine | T my team / departments | A all (HR, Admin, Operations). */
+  GetOldLeaves(request: { scope: 'M' | 'T' | 'A'; fromDate?: string | null; toDate?: string | null; department?: string | null; employeeId?: string | null }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/LeaveForm/GetOldLeaves`, request);
+  }
+
+  /** { isViewAll, isHod, departments[] } — what the Leave Application Report may show this user. */
+  GetLeaveAccess(): Observable<any> {
+    return this.http.get(`${this.apiUrl}/LeaveForm/GetLeaveAccess`);
+  }
+
+  /** New-system leave: scope M mine | T my department(s) | A all. Dates filter the leave dates. */
+  GetLeaveReport(request: { scope: 'M' | 'T' | 'A'; department?: string | null; employeeId?: string | null; status?: string | null; fromDate?: string | null; toDate?: string | null }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/LeaveForm/GetLeaveReport`, request);
+  }
+
+  /** Edit my application while nobody has acted on it (same body as SaveLeaveApplication + leaveId). */
+  UpdateLeaveApplication(request: any): Observable<any> {
+    return this.http.post(`${this.apiUrl}/LeaveForm/UpdateLeaveApplication`, request);
+  }
+
+  /** Add / replace the PDF of my pending or approved application. */
+  UploadLeaveDocument(request: { leaveId: number; fileName: string; fileType: string; fileBase64: string }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/LeaveForm/UploadLeaveDocument`, request);
+  }
+
+  /** One PDF of an old leave request (index from 0) — only for someone who may see that request. */
+  GetOldLeaveFile(source: string, oldId: number, index: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/LeaveForm/GetOldLeaveFile/${encodeURIComponent(source)}/${oldId}/${index}`, { responseType: 'blob' });
+  }
+
+  // ── Staff OT request (PKG_LEAVEFORM.SP_OT_*) ─────────────────────────────
+  // The API always takes the person from the sign-in token. Business refusals
+  // come back as 200 with success = false and a message.
+  GetOtAccess(): Observable<any> {
+    return this.http.get(`${this.apiUrl}/OtRequest/GetAccess`);
+  }
+
+  GetOtHods(): Observable<any> {
+    return this.http.get(`${this.apiUrl}/OtRequest/GetHods`);
+  }
+
+  /** month is 1-12. */
+  GetMyOtDays(request: { year: number; month: number }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/OtRequest/GetMyDays`, request);
+  }
+
+  /** Also used to request again after an HOD rejection. */
+  SaveOtRequest(request: { workDate: string; hodId: string; brief: string; workedMin: number; baseUrl?: string }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/OtRequest/SaveRequest`, request);
+  }
+
+  CancelOtRequest(request: { requestId: number }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/OtRequest/CancelRequest`, request);
+  }
+
+  /** queue: H = HOD queue | O = Operations queue. */
+  GetOtQueue(request: { queue: 'H' | 'O'; year: number; month: number }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/OtRequest/GetQueue`, request);
+  }
+
+  /** action: A approve / confirm | R reject (note required) | C revert to pending. */
+  DecideOtRequests(request: { queue: 'H' | 'O'; action: 'A' | 'R' | 'C'; note?: string; requestIds: number[] }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/OtRequest/DecideRequests`, request);
+  }
+
+  GetOtRequest(requestId: number): Observable<any> {
+    return this.http.get(`${this.apiUrl}/OtRequest/GetRequest/${requestId}`);
+  }
+
+  GetOtMonthReport(request: { year: number; month: number }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/OtRequest/GetMonthReport`, request);
   }
 
   // ── Finance reports (ADK2026 / Axpert supplier payments) ────────────────

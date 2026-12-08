@@ -49,7 +49,7 @@ export class RejoiningForm implements OnInit {
 
   // Employee type tab
   employeeType: 'expatriate' | 'national' = 'expatriate';
-  employeeMasterList: { idValue: string; description: string; nationality: string }[] = [];
+  employeeMasterList: { idValue: string; description: string; nationality: string; firstlogin: string }[] = [];
   employeeSearchTerm = '';
   showEmployeeDropdown = false;
   selectedEmployeeDisplay = '';
@@ -468,13 +468,18 @@ export class RejoiningForm implements OnInit {
   }
 
   loadEmployeeMasterList(): void {
-    this.api.GetEmployeeMasterList().subscribe({
+    // GetEmployeeListAll (same list as the Exit Form's ID No. picker), not
+    // GetEmployeeMasterList: workers / labour (ADW…, AMW…, SBW…) return from
+    // leave too, and the master list deliberately leaves them out.
+    this.api.GetEmployeeListAll().subscribe({
       next: (res: any) => {
         const list = res?.data || (Array.isArray(res) ? res : []);
         this.employeeMasterList = list.map((emp: any) => ({
           idValue: (emp.idValue || emp.empId || emp.id || emp.employeeId || '').toString(),
           description: emp.description || emp.employeeName || emp.name || '',
-          nationality: (emp.nationality || emp.Nationality || '').toString().toUpperCase()
+          nationality: (emp.nationality || emp.Nationality || '').toString().toUpperCase(),
+          // 'Y' = never signed in to the portal -> may be picked (form filed for them)
+          firstlogin: (emp.firstlogin ?? emp.Firstlogin ?? emp.FIRSTLOGIN ?? 'N').toString().trim().toUpperCase()
         }));
         // Auto-select logged-in user — NEW forms only. When viewing a saved
         // record the employee comes from the record; never overwrite it here.
@@ -507,8 +512,42 @@ export class RejoiningForm implements OnInit {
     );
   }
 
-  selectEmployee(emp: { idValue: string; description: string; nationality: string }): void {
-    this.selectedEmployeeDisplay = `${emp.description} (${emp.idValue})`;
+  // ── Same picker rule as the Exit Form's ID No. field ──────────────────────
+  //    firstlogin 'Y' -> selectable, tagged "No portal sign-in access" (filed for them)
+  //    firstlogin 'N' -> DISABLED, tagged "Already using the portal" (they file their own)
+  //    ...except the signed-in user's own row, which is always selectable.
+  //    A blank flag counts as 'N' (restrictive by default).
+  private get sessionEmpId(): string {
+    const u = JSON.parse(localStorage.getItem('current_user') || '{}');
+    return (u?.empId || u?.userId || u?.id || '').toString().trim();
+  }
+
+  isFirstLoginPending(emp: { firstlogin?: string }): boolean {
+    return (emp?.firstlogin || '').toString().trim().toUpperCase() === 'Y';
+  }
+
+  isOptionSelf(emp: { idValue: string }): boolean {
+    const me = this.sessionEmpId;
+    return !!me && (emp?.idValue || '').toString().trim() === me;
+  }
+
+  isOptionDisabled(emp: { idValue: string; firstlogin?: string }): boolean {
+    return !this.isFirstLoginPending(emp) && !this.isOptionSelf(emp);
+  }
+
+  /** "NAME | EMPID" -> "NAME" (the id is shown on its own line) */
+  optionNameOf(description: string): string {
+    const d = description || '';
+    return d.split(' | ')[0] || d;
+  }
+
+  selectEmployee(emp: { idValue: string; description: string; nationality: string; firstlogin?: string }, event?: Event): void {
+    if (this.isOptionDisabled(emp)) {
+      // portal users file their own form; keep the list open
+      event?.preventDefault();
+      return;
+    }
+    this.selectedEmployeeDisplay = `${this.optionNameOf(emp.description)} (${emp.idValue})`;
     this.rejoiningForm.patchValue({ employeeId: emp.idValue });
     this.showEmployeeDropdown = false;
     this.employeeSearchTerm = '';
@@ -533,21 +572,30 @@ export class RejoiningForm implements OnInit {
     this.showEmployeeDropdown = false;
   }
 
+  /** The employee whose profile was asked for last — older replies are dropped. */
+  private profileRequestFor = '';
+
   loadEmployeeProfile(empId: string): void {
+    const target = (empId || '').toString().trim();
+    if (!target) { return; }
+    // A different employee: never keep showing the previous person's photo
+    // while this one loads (or when this one has no photo at all).
+    if (target !== this.profileRequestFor) {
+      this.profileImage = this.DEFAULT_AVATAR;
+    }
+    this.profileRequestFor = target;
     this.isLoadingProfile = true;
-    this.api.GetEmployeeProfile(empId).subscribe({
+    this.api.GetEmployeeProfile(target).subscribe({
       next: (res: any) => {
+        // A slow reply for someone picked earlier must not overwrite the current pick
+        if (target !== this.profileRequestFor) { return; }
         this.isLoadingProfile = false;
         if (res?.success && res?.data) {
           const d = res.data;
           this.employeeProfile = d;
 
-          // Set profile image
-          if (d.profileImageBase64) {
-            this.profileImage = d.profileImageBase64.startsWith('data:')
-              ? d.profileImageBase64
-              : `data:image/jpeg;base64,${d.profileImageBase64}`;
-          }
+          // Profile image of THIS employee (default avatar when they have none)
+          this.profileImage = this.photoSrcFrom(d);
 
           // Patch form fields
           this.rejoiningForm.patchValue({
@@ -567,10 +615,29 @@ export class RejoiningForm implements OnInit {
         }
       },
       error: (err: any) => {
+        if (target !== this.profileRequestFor) { return; }
         this.isLoadingProfile = false;
+        this.profileImage = this.DEFAULT_AVATAR;
         console.error('Failed to load employee profile', err);
       }
     });
+  }
+
+  private readonly DEFAULT_AVATAR = 'assets/images/default-avatar.png';
+
+  /** data: URL for the profile photo in a GetEmployeeProfile reply, else the default avatar. */
+  private photoSrcFrom(d: any): string {
+    const b64 = (d?.profileImageBase64 || d?.ProfileImageBase64 || '').toString();
+    if (b64) {
+      if (b64.startsWith('data:')) { return b64; }
+      const mime = b64.startsWith('iVBOR') ? 'image/png'
+                 : b64.startsWith('R0lGOD') ? 'image/gif'
+                 : b64.startsWith('UklGR') ? 'image/webp'
+                 : 'image/jpeg';
+      return `data:${mime};base64,${b64}`;
+    }
+    const url = (d?.photo || d?.Photo || '').toString();
+    return url || this.DEFAULT_AVATAR;
   }
 
   onSubmit(): void {
@@ -688,7 +755,8 @@ export class RejoiningForm implements OnInit {
   }
 
   onAvatarError(event: Event): void {
-    (event.target as HTMLImageElement).src = 'assets/images/default-avatar.png';
+    (event.target as HTMLImageElement).src = this.DEFAULT_AVATAR;
+    this.profileImage = this.DEFAULT_AVATAR;   // keeps the PDF from embedding a broken photo
   }
 
   // Converts "08-SEP-2025" or any parseable date string to "yyyy-MM-dd" for <input type="date">

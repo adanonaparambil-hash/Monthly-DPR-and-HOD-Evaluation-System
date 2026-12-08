@@ -28,7 +28,7 @@ type StepState = 'approved' | 'rejected' | 'current' | 'waiting' | 'skipped';
   standalone: true,
   imports: [CommonModule, FormsModule],
   templateUrl: './leave-view.component.html',
-  styleUrls: ['./leave-view.component.css']
+  styleUrls: ['./leave-view.component.css', './leave-view-modern.css']
 })
 export class LeaveViewComponent implements OnChanges, OnDestroy {
   @Input() leaveId: number | null = null;
@@ -45,6 +45,16 @@ export class LeaveViewComponent implements OnChanges, OnDestroy {
 
   remarks = '';
   acting: 'A' | 'R' | null = null;
+  /** from the API: the signed-in user may edit everything (nobody acted yet) / replace the PDF */
+  canEdit = false;
+  canUpload = false;
+  uploading = false;
+  /** HR / Admin / Operations, approved but not in Axpert yet */
+  canRetryAxpert = false;
+  retrying = false;
+  /** the applicant, while the application is still pending */
+  canWithdraw = false;
+  withdrawing = false;
   notice: { kind: 'info' | 'error'; text: string } | null = null;
 
   /** Photo + details of the applicant; null until loaded (the header shows initials meanwhile). */
@@ -66,6 +76,91 @@ export class LeaveViewComponent implements OnChanges, OnDestroy {
   }
 
   ngOnChanges(): void { this.load(); }
+
+  /** Open the form with this application (only while nobody has acted on it). */
+  editApp(): void {
+    if (this.leaveId) { this.router.navigate(['/leave-application'], { queryParams: { edit: this.leaveId } }); }
+  }
+
+  /** Add / replace the PDF of a pending or approved application. */
+  uploadDoc(ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f || !this.leaveId) { return; }
+    if (!/\.pdf$/i.test(f.name) || (f.type && f.type !== 'application/pdf')) {
+      Swal.fire({ icon: 'warning', title: 'PDF only', text: 'Only PDF documents can be attached.' });
+      return;
+    }
+    if (f.size > 5 * 1024 * 1024) {
+      Swal.fire({ icon: 'warning', title: 'File too large', text: 'The document must be 5 MB or smaller.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.uploading = true;
+      this.sub?.unsubscribe();
+      this.sub = this.api.UploadLeaveDocument({
+        leaveId: Number(this.leaveId), fileName: f.name, fileType: 'application/pdf', fileBase64: (reader.result as string) || ''
+      }).subscribe({
+        next: (res: any) => {
+          this.uploading = false;
+          if (res?.success) {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Document saved', showConfirmButton: false, timer: 2400 });
+            this.load();
+          } else {
+            Swal.fire({ icon: 'error', title: 'Document not saved', text: res?.message || 'Please try again.' });
+          }
+        },
+        error: () => { this.uploading = false; Swal.fire({ icon: 'error', title: 'Document not saved', text: 'Please try again.' }); }
+      });
+    };
+    reader.onerror = () => Swal.fire({ icon: 'error', title: 'The file could not be read' });
+    reader.readAsDataURL(f);
+  }
+  /** The applicant withdraws a pending application (asks for an optional reason first). */
+  async withdraw(): Promise<void> {
+    if (!this.leaveId || this.withdrawing) { return; }
+    const ans = await Swal.fire({
+      icon: 'warning', title: 'Withdraw this application?',
+      text: 'Your approvers will no longer see it. This cannot be undone — apply again if you still need the leave.',
+      input: 'textarea', inputPlaceholder: 'Reason (optional)', inputAttributes: { maxlength: '500' },
+      showCancelButton: true, confirmButtonText: 'Withdraw', cancelButtonText: 'Keep it', confirmButtonColor: '#dc2626'
+    });
+    if (!ans.isConfirmed) { return; }
+    this.withdrawing = true;
+    this.api.WithdrawLeave(Number(this.leaveId), ((ans.value as string) || '').trim() || null).subscribe({
+      next: (res: any) => {
+        this.withdrawing = false;
+        if (res?.success) {
+          Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Application withdrawn', showConfirmButton: false, timer: 2400 });
+          this.load();
+        } else {
+          Swal.fire({ icon: 'error', title: 'Not withdrawn', text: res?.message || 'Please try again.' });
+        }
+      },
+      error: () => { this.withdrawing = false; Swal.fire({ icon: 'error', title: 'Not withdrawn', text: 'Please try again.' }); }
+    });
+  }
+
+  /** HR: insert the approved application into Axpert again after a failure. */
+  retryAxpert(): void {
+    if (!this.leaveId || this.retrying) { return; }
+    this.retrying = true;
+    this.api.RetryLeaveAxpert(Number(this.leaveId)).subscribe({
+      next: (res: any) => {
+        this.retrying = false;
+        if (res?.success) {
+          Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: res.message || 'Sent to Axpert', showConfirmButton: false, timer: 2800 });
+          this.load();
+        } else {
+          Swal.fire({ icon: 'error', title: 'Not sent to Axpert', text: res?.message || 'Please try again.' });
+        }
+      },
+      error: () => { this.retrying = false; Swal.fire({ icon: 'error', title: 'Not sent to Axpert', text: 'Please try again.' }); }
+    });
+  }
+
   ngOnDestroy(): void { this.sub?.unsubscribe(); this.profileSub?.unsubscribe(); }
 
   load(): void {
@@ -80,6 +175,10 @@ export class LeaveViewComponent implements OnChanges, OnDestroy {
         this.handovers = d.handovers || [];
         this.approvals = d.approvals || [];
         this.history = d.history || [];
+        this.canEdit = (d.canEdit || '').toString().toUpperCase() === 'Y';
+        this.canUpload = (d.canUpload || '').toString().toUpperCase() === 'Y';
+        this.canRetryAxpert = (d.canRetryAxpert || '').toString().toUpperCase() === 'Y';
+        this.canWithdraw = (d.canWithdraw || '').toString().toUpperCase() === 'Y';
         this.state = 'ready';
         this.loadProfile((d.leave.employeeId || '').toString().trim());
       },
@@ -133,7 +232,7 @@ export class LeaveViewComponent implements OnChanges, OnDestroy {
   // ── status ────────────────────────────────────────────────────────────────
   private up(v: unknown): string { return (v ?? '').toString().trim().toUpperCase(); }
   get status(): string { return this.up(this.leave?.status) || 'P'; }
-  get statusLabel(): string { return this.status === 'A' ? 'Approved' : this.status === 'R' ? 'Rejected' : 'Pending'; }
+  get statusLabel(): string { return this.status === 'A' ? 'Approved' : this.status === 'R' ? 'Rejected' : this.status === 'C' ? 'Withdrawn' : 'Pending'; }
   get minPendingLevel(): number | null {
     const lv = this.approvals.filter(a => this.up(a.approvalStatus) === 'P').map(a => Number(a.approvalLevel));
     return lv.length ? Math.min(...lv) : null;
@@ -183,9 +282,21 @@ export class LeaveViewComponent implements OnChanges, OnDestroy {
     return this.handoverSteps.find(a => this.up(a.approverId) === id) ?? null;
   }
 
+  /** % of the leave already taken (0 before it starts, 100 once ended); null when the dates are unknown */
+  get leaveProgress(): number | null {
+    const from = this.parseDate(this.leave?.fromDate), to = this.parseDate(this.leave?.toDate);
+    if (!from || !to) { return null; }
+    const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const today = day(new Date()), f = day(from), t = day(to);
+    if (today < f) { return 0; }
+    if (today > t) { return 100; }
+    const total = Math.round((t - f) / 86400000) + 1, done = Math.round((today - f) / 86400000) + 1;
+    return Math.max(0, Math.min(100, Math.round(done / total * 100)));
+  }
+
   /** "Starts in 4 days" / "On leave · day 3 of 30" / "Ended 2 days ago" — not shown for a rejected leave. */
   get timing(): { kind: 'soon' | 'now' | 'past'; text: string; icon: string } | null {
-    if (this.status === 'R') { return null; }
+    if (this.status === 'R' || this.status === 'C') { return null; }
     const from = this.parseDate(this.leave?.fromDate), to = this.parseDate(this.leave?.toDate);
     if (!from || !to) { return null; }
     const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -300,7 +411,7 @@ export class LeaveViewComponent implements OnChanges, OnDestroy {
     const dash = (v: unknown) => ((v ?? '').toString().trim() || '—');
     return {
       leaveNo: `Leave No. ${l.leaveId}`,
-      status: (this.status === 'A' || this.status === 'R') ? this.status : 'P',
+      status: (this.status === 'A' || this.status === 'R' || this.status === 'C') ? this.status : 'P',
       statusLabel: this.statusLabel,
       generatedBy: this.tc(this.meName) || this.me,
       applicant: {
@@ -328,7 +439,7 @@ export class LeaveViewComponent implements OnChanges, OnDestroy {
         step: dash(a.stageName), approver: dash(this.tc(a.approverName) || a.approverId), status: this.stepText(a),
         date: a.approvalDate ? this.fmtStamp(a.approvalDate) : '', remarks: (a.remarks || '').toString().trim()
       })),
-      result: this.status === 'A' ? 'Leave approved' : this.status === 'R' ? 'Leave rejected' : 'Awaiting decision'
+      result: this.status === 'A' ? 'Leave approved' : this.status === 'R' ? 'Leave rejected' : this.status === 'C' ? 'Withdrawn by the employee' : 'Awaiting decision'
     };
   }
 

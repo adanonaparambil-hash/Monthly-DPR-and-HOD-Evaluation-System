@@ -30,7 +30,7 @@
 .ox ul { margin: 0; padding: 0; list-style: none; }
 .ox { min-height: 100%; color: var(--text); font-size: 14px; line-height: 1.55; -webkit-font-smoothing: antialiased;
   background: var(--bg) radial-gradient(900px 500px at 85% -10%, color-mix(in srgb, var(--brand) 14%, transparent) 0%, transparent 60%); }
-.ox main { padding: 16px 22px 56px; display: grid; gap: 14px; max-width: 1680px; margin: 0 auto; }
+.ox main { padding: 16px 22px 56px; display: grid; gap: 14px; max-width: none; margin: 0; }   /* full width: no empty bands beside it (user, 23-Nov) */
 .grow { flex: 1; min-width: 0; }
 .fine { color: var(--muted); font-size: 12px; }
 
@@ -255,4 +255,45 @@ dl.kv dd { margin: 0; white-space: pre-wrap; }
 @media (max-width: 560px) {
   .tools .seg:last-child:not(:first-child) { margin-left: 0; }
   .tools .seg { max-width: calc(100% - 56px); }
+}
+
+/* ── request history + "Copy" on the DPR heading (old page parity, 2026-11-23) ── */
+.sec-act { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sec-act .btn.sm { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.olog { list-style: none; margin: 0 0 6px; padding: 0 0 0 4px; display: flex; flex-direction: column; }
+.olog li { position: relative; display: flex; gap: 12px; padding: 0 0 14px; }
+.olog li::before { content: ''; position: absolute; left: 5px; top: 14px; bottom: 0; width: 2px; background: var(--line); }
+.olog li:last-child::before { display: none; }
+.olog li > i { flex: 0 0 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--info); box-shadow: 0 0 0 3px var(--info-bg); }
+.olog li.done > i { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-bg); }
+.olog li.bad > i { background: var(--bad); box-shadow: 0 0 0 3px var(--bad-bg); }
+.olog li.warn > i { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-bg); }
+.olog li div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.olog li b { font-size: 13px; color: var(--text); }
+.olog li span { font-size: 12px; color: var(--muted); }
+.olog li q { font-size: 12.5px; color: var(--text); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin-top: 4px; quotes: none; overflow-wrap: anywhere; }
+
+/* HOD decision lock notice (OT Approvals) */
+.warnline.lockline { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent); background: var(--bad-bg); color: var(--bad); font-size: 13px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.warnline.lockline.soon { border-color: color-mix(in srgb, var(--warn) 30%, transparent); background: var(--warn-bg); color: var(--warn); }
+
+/* ── Glass theme: see-through like the rest of the portal (frosted cards on the theme gradient);
+      sheets and modals stay solid so forms remain readable ── */
+:host-context(.glass-theme) {
+  --bg: transparent; --surface: rgba(255, 255, 255, .07); --surface-2: rgba(255, 255, 255, .05); --line: rgba(255, 255, 255, .14);
+  --brand-soft: rgba(45, 212, 160, .14);
+}
+:host-context(.glass-theme) .ox { background: transparent; }
+:host-context(.glass-theme) :is(.panel, .kpi, .row, .req, .tday, .box2, .bulk) { -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+:host-context(.glass-theme) :is(.sheet, .modal) { background: #17163a; --surface: #1d1c44; --surface-2: #232250; }
+
+/* ═══ Slim scrollbars (2026-12-06) — the global rule in styles.css only sizes the VERTICAL bar, so the table's
+   horizontal bar rendered ~15px thick in the accent gold. Both OT screens load this file. ═══ */
+.ox ::-webkit-scrollbar { width: 6px; height: 6px; }
+.ox ::-webkit-scrollbar-track { background: transparent; }
+.ox ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--brand) 35%, transparent); border-radius: 999px; }
+.ox ::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--brand) 60%, transparent); }
+.ox ::-webkit-scrollbar-corner { background: transparent; }
+@supports not selector(::-webkit-scrollbar) {
+  .ox * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--brand) 40%, transparent) transparent; }
 }

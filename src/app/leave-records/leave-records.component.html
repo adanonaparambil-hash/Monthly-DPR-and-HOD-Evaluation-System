@@ -10,14 +10,37 @@
           <p>Leave applications assigned to you — handover persons approve first, then the HOD</p>
         } @else {
           <h2>Leave Application Report</h2>
-          <p>Every leave you have applied for, with where each one is in its approval</p>
+          @if (source === 'old') {
+            <p>Leave requests from the old portal and Axpert — read only, as they were recorded there</p>
+          } @else if (scope === 'A') {
+            <p>Leave applications of every employee — filter by department or employee</p>
+          } @else if (scope === 'T') {
+            <p>Leave applications of your department's employees, and the ones you approve</p>
+          } @else {
+            <p>Every leave you have applied for, with where each one is in its approval</p>
+          }
         }
       </div>
       <div class="la-head-actions">
         @if (mode === 'report') {
-          <button type="button" class="la-chip" (click)="newApplication()" title="Apply for leave">
-            <i class="fas fa-plus"></i>New application
-          </button>
+          <div class="lr-seg" role="group" aria-label="Which records">
+            <button type="button" [class.on]="source === 'new'" (click)="setSource('new')">New system</button>
+            <button type="button" [class.on]="source === 'old'" (click)="setSource('old')"><i class="fas fa-box-archive"></i>Old system</button>
+          </div>
+          @if (scopes.length > 1) {
+            <div class="lr-seg" role="group" aria-label="Whose leave">
+              @for (s of scopes; track s.key) {
+                <button type="button" [class.on]="scope === s.key" (click)="setScope(s.key)" [title]="s.title">
+                  <i class="fas" [ngClass]="s.key === 'M' ? 'fa-user' : s.key === 'T' ? 'fa-users' : 'fa-building'"></i>{{ s.label }}
+                </button>
+              }
+            </div>
+          }
+          @if (source === 'new') {
+            <button type="button" class="la-chip" (click)="newApplication()" title="Apply for leave">
+              <i class="fas fa-plus"></i>New application
+            </button>
+          }
         }
         <button type="button" class="la-chip" (click)="load()" [disabled]="loading" title="Reload">
           <i class="fas fa-rotate-right" [class.fa-spin]="loading"></i>{{ loading ? 'Refreshing…' : 'Refresh' }}
@@ -29,8 +52,17 @@
     </div>
 
     @if (showFilters) {
-      <div class="la-filters" [class.la-filters-my]="mode === 'report'" [class.lr-filters-inbox]="mode === 'inbox'">
-        @if (mode === 'inbox') {
+      <div class="la-filters" [class.la-filters-my]="mode === 'report' && !teamScope" [class.lr-filters-team]="teamScope" [class.lr-filters-inbox]="mode === 'inbox'">
+        @if (teamScope) {
+          <div class="la-f">
+            <label class="la-f-label">Department</label>
+            <select class="la-ctl" [(ngModel)]="department">
+              <option value="">{{ scope === 'A' ? 'All departments' : 'All my departments' }}</option>
+              @for (d of access.departments; track d) { <option [value]="d">{{ tc(d) }}</option> }
+            </select>
+          </div>
+        }
+        @if (mode === 'inbox' || teamScope) {
           <div class="la-f la-f-emp">
             <label class="la-f-label">Employee</label>
             <div class="filter-emp-wrap">
@@ -50,7 +82,8 @@
               }
             </div>
           </div>
-        } @else {
+        }
+        @if (mode === 'report') {
           <div class="la-f">
             <label class="la-f-label">Leave type</label>
             <select class="la-ctl" [(ngModel)]="leaveType" (ngModelChange)="typeChanged()">
@@ -69,7 +102,7 @@
         </div>
         <div class="la-f">
           <label class="la-f-label">Status</label>
-          <select class="la-ctl" [(ngModel)]="status">
+          <select class="la-ctl" [(ngModel)]="status" (ngModelChange)="statusChanged()">
             @if (mode === 'inbox') {
               <option value="P">Pending</option>
               <option value="A">Approved</option>
@@ -80,6 +113,7 @@
               <option value="P">Pending</option>
               <option value="A">Approved</option>
               <option value="R">Rejected</option>
+              <option value="C">{{ source === 'old' ? 'Cancelled' : 'Withdrawn' }}</option>
             }
           </select>
         </div>
@@ -93,7 +127,7 @@
 
   @if (loading) {
     <div class="la-card la-loading">
-      <app-crane-loader size="auto" [message]="mode === 'inbox' ? 'Loading leave approvals' : 'Loading your leave applications'"
+      <app-crane-loader size="auto" [message]="mode === 'inbox' ? 'Loading leave approvals' : source === 'old' ? 'Loading old leave records' : teamScope ? 'Loading leave applications' : 'Loading your leave applications'"
                         sub="Fetching leave applications"></app-crane-loader>
     </div>
   } @else {
@@ -114,12 +148,88 @@
                 @for (n of PAGE_SIZES; track n) { <option [ngValue]="n">{{ n }}</option> }
               </select>
             </label>
-            <button type="button" class="la-export" (click)="exportCsv()" title="Download the rows on this page as CSV">
-              <i class="fas fa-download"></i><span>Export CSV</span>
-            </button>
+            <div class="lr-export">
+              <button type="button" class="la-export" (click)="exportOpen = !exportOpen" [attr.aria-expanded]="exportOpen" [disabled]="making === 'list'">
+                <i class="fas" [ngClass]="making === 'list' ? 'fa-spinner fa-spin' : 'fa-download'"></i>
+                <span>{{ making === 'list' ? 'Preparing…' : 'Export' }}</span><i class="fas fa-chevron-down lr-export-chev" [class.open]="exportOpen"></i>
+              </button>
+              @if (exportOpen) {
+                <div class="lr-export-menu" role="menu">
+                  <button type="button" role="menuitem" (click)="exportCsv(false)">
+                    <i class="fas fa-file-csv"></i><span><b>This page</b><small>CSV · rows {{ rangeText }}</small></span>
+                  </button>
+                  @if (canExportAll) {
+                    <button type="button" role="menuitem" (click)="exportCsv(true)">
+                      <i class="fas fa-file-excel"></i><span><b>All records</b><small>CSV · {{ total }} {{ total === 1 ? 'row' : 'rows' }}, opens in Excel</small></span>
+                    </button>
+                    <button type="button" role="menuitem" (click)="exportPdf()">
+                      <i class="fas fa-file-pdf"></i><span><b>All records — PDF report</b><small>{{ total }} {{ total === 1 ? 'row' : 'rows' }} with a status summary</small></span>
+                    </button>
+                  } @else {
+                    <button type="button" role="menuitem" (click)="exportPdf()">
+                      <i class="fas fa-file-pdf"></i><span><b>This page — PDF report</b><small>with a status summary</small></span>
+                    </button>
+                  }
+                </div>
+              }
+            </div>
           </div>
         </div>
 
+        @if (isOld) {
+        <div class="la-table-wrap">
+          <table class="la-table">
+            <thead>
+              <tr>
+                <th class="la-c-idx">#</th>
+                @if (teamScope) { <th>Employee</th> }
+                <th>Leave</th><th>Approvals</th><th>Leave type</th>
+                <th>Status</th>
+                <th class="la-c-act">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of oldPageRows; track r.key; let i = $index) {
+                <tr class="request-row">
+                  <td class="la-c-idx">{{ rowNo(i) }}</td>
+                  @if (teamScope) {
+                    <td class="la-c-emp">
+                      <div class="la-emp">
+                        <span class="la-av" [style.--av]="avatarColor(r.employeeName)">{{ initialsOf(r.employeeName) }}</span>
+                        <span class="la-emp-tx"><b>{{ tc(r.employeeName) }}</b><small><i class="far fa-id-badge"></i>{{ r.employeeId }}@if (r.department) { · {{ tc(r.department) }} }</small></span>
+                      </div>
+                    </td>
+                  }
+                  <td class="la-c-emp">
+                    <span class="lr-dates"><b>{{ fmtDate(r.fromDate) }} → {{ fmtDate(r.toDate) }}</b>
+                      <small>@if (r.noOfDays !== null) { {{ r.noOfDays }} {{ r.noOfDays === 1 ? 'day' : 'days' }} · }{{ oldRef(r) }}</small></span>
+                  </td>
+                  <td class="la-c-dept">
+                    <span class="lr-steps">
+                      <small><span class="lr-dot" [ngClass]="stepCls(r.handoverStatus)"></span>Handover: {{ stepLabel(r.handoverStatus) }}</small>
+                      <small><span class="lr-dot" [ngClass]="stepCls(r.hodStatus)"></span>HOD: {{ stepLabel(r.hodStatus) }}</small>
+                    </span>
+                  </td>
+                  <td class="la-c-type">
+                    <span class="la-type t-leave"><i class="fas" [ngClass]="typeIcon(r.leaveTypeName)"></i><span>{{ tc(r.leaveTypeName) }}</span></span>
+                  </td>
+                  <td class="la-c-status">
+                    <span class="la-status"
+                      [class.s-pending]="r.status === 'Pending'"
+                      [class.s-approved]="r.status === 'Approved'"
+                      [class.s-rejected]="r.status === 'Rejected'"
+                      [class.s-cancelled]="r.status === 'Cancelled'"><i></i>{{ r.status }}</span>
+                    @if (r.fileCount > 0) { <small class="la-status-when"><i class="fas fa-paperclip"></i> {{ r.fileCount }} {{ r.fileCount === 1 ? 'document' : 'documents' }}</small> }
+                  </td>
+                  <td class="la-c-act">
+                    <button type="button" class="la-review" (click)="openOld(r)" title="View"><span>View</span><i class="fas fa-arrow-right la-review-go"></i></button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        } @else {
         <div class="la-table-wrap">
           <table class="la-table">
             <thead>
@@ -128,6 +238,7 @@
                 @if (mode === 'inbox') {
                   <th>Employee</th><th>Leave dates</th><th>Leave type</th>
                 } @else {
+                  @if (teamScope) { <th>Employee</th> }
                   <th>Leave</th><th>Approvals</th><th>Leave type</th>
                 }
                 <th>Submitted date</th>
@@ -155,6 +266,17 @@
                         <small>{{ r.noOfDays }} {{ r.noOfDays === 1 ? 'day' : 'days' }}</small></span>
                     </td>
                   } @else {
+                    @if (teamScope) {
+                      <td class="la-c-emp">
+                        <div class="la-emp">
+                          <span class="la-av" [style.--av]="avatarColor(r.employeeName)">{{ initialsOf(r.employeeName) }}</span>
+                          <span class="la-emp-tx">
+                            <b>{{ tc(r.employeeName) }}</b>
+                            <small><i class="far fa-id-badge"></i>{{ r.employeeId }}@if (r.department) { · {{ tc(r.department) }} }</small>
+                          </span>
+                        </div>
+                      </td>
+                    }
                     <td class="la-c-emp">
                       <span class="lr-dates"><b>{{ fmtDate(r.fromDate) }} → {{ fmtDate(r.toDate) }}</b>
                         <small>{{ r.noOfDays }} {{ r.noOfDays === 1 ? 'day' : 'days' }} · #{{ r.leaveId }}</small></span>
@@ -169,7 +291,7 @@
                   }
 
                   <td class="la-c-type">
-                    <span class="la-type t-leave"><i class="fas fa-umbrella-beach"></i><span>{{ tc(r.leaveTypeName) }}</span></span>
+                    <span class="la-type t-leave"><i class="fas" [ngClass]="typeIcon(r.leaveTypeName)"></i><span>{{ tc(r.leaveTypeName) }}</span></span>
                   </td>
                   <td class="la-c-date">
                     <b>{{ fmtDate(r.requestDate) }}</b>
@@ -179,7 +301,8 @@
                     <span class="la-status"
                       [class.s-pending]="r.status === 'Pending'"
                       [class.s-approved]="r.status === 'Approved'"
-                      [class.s-rejected]="r.status === 'Rejected'"><i></i>{{ r.status }}</span>
+                      [class.s-rejected]="r.status === 'Rejected'"
+                      [class.s-cancelled]="r.status === 'Withdrawn'"><i></i>{{ r.status }}</span>
                     @if (mode === 'inbox' && r.stageName) {
                       <small class="la-status-when">
                         @if (r.canAct && r.status === 'Pending') { <span class="lr-turn">Your turn</span> }
@@ -199,6 +322,7 @@
             </tbody>
           </table>
         </div>
+        }
 
         <div class="la-foot">
           <label class="la-ps">Rows per page:
@@ -221,6 +345,12 @@
           @if (mode === 'inbox') {
             <h3>No leave applications here</h3>
             <p>{{ status === 'P' ? 'Nothing is waiting for your approval right now.' : 'No leave applications match these filters.' }}</p>
+          } @else if (source === 'old') {
+            <h3>No old leave records</h3>
+            <p>{{ teamScope ? 'No old leave requests of these employees match the filters.' : 'No leave requests from the old portal match these filters.' }}</p>
+          } @else if (teamScope) {
+            <h3>No leave applications</h3>
+            <p>No leave applications of {{ scope === 'A' ? 'any employee' : 'your department' }} match these filters.</p>
           } @else {
             <h3>No leave applications yet</h3>
             <p>{{ status === 'ALL' && !fromDate && !toDate ? 'Applications you submit will be listed here.' : 'No applications match these filters.' }}</p>
@@ -229,5 +359,147 @@
         </div>
       }
     </section>
+  }
+
+  <!-- ═══════════ old record (read-only) ═══════════ -->
+  @if (oldDetail; as r) {
+    <div class="lr-ov" (click)="closeOld()"></div>
+    <div class="lr-md" role="dialog" aria-modal="true" aria-labelledby="lrMdTitle">
+
+      <!-- header: colour follows the status -->
+      <header class="lr-md-hero" [ngClass]="'h-' + r.status.toLowerCase()">
+        <div class="lr-md-hero-top">
+          <span class="lr-md-badge"><i class="fas fa-box-archive"></i>Old {{ r.source === 'A' ? 'Axpert' : 'portal' }} record · read only</span>
+          <button type="button" class="lr-md-x" (click)="closeOld()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="lr-md-hero-main">
+          <span class="lr-md-ic"><i class="fas" [ngClass]="typeIcon(r.leaveTypeName)"></i></span>
+          <div class="lr-md-hero-tx">
+            <div class="lr-md-title" id="lrMdTitle">{{ tc(r.leaveTypeName) }}</div>
+            <div class="lr-md-meta">
+              <span>{{ fmtDate(r.fromDate) }} → {{ fmtDate(r.toDate) }}</span>
+              @if (r.noOfDays !== null) { <i></i><span>{{ r.noOfDays }} {{ r.noOfDays === 1 ? 'day' : 'days' }}</span> }
+              <i></i><span class="lr-md-ref">{{ oldRef(r) }}</span>
+            </div>
+          </div>
+          <span class="lr-md-pill" [ngClass]="'p-' + r.status.toLowerCase()"><i class="fas" [ngClass]="statusIcon(r.status)"></i>{{ r.status }}</span>
+        </div>
+      </header>
+
+      <div class="lr-md-body">
+        <!-- who -->
+        <section class="lr-person">
+          @if (oldProfile?.photo) {
+            <img class="lr-person-photo" [src]="oldProfile!.photo" alt="" (error)="photoFailed()">
+          } @else {
+            <span class="la-av lr-person-photo" [style.--av]="avatarColor(r.employeeName)">{{ initialsOf(r.employeeName) }}</span>
+          }
+          <div class="lr-person-tx">
+            <b>{{ tc(r.employeeName) }}</b>
+            <small>{{ r.employeeId }}@if (oldProfile?.designation) { · {{ tc(oldProfile!.designation) }} }@if (oldProfile?.department) { · {{ tc(oldProfile!.department) }} }</small>
+          </div>
+          <div class="lr-person-contact">
+            <span>Contact on leave</span>
+            <b><i class="fas fa-phone"></i>{{ r.contactNumber || '—' }}</b>
+          </div>
+        </section>
+
+        <!-- the leave in one strip -->
+        <section class="lr-strip">
+          <div><span>From</span><b>{{ fmtDate(r.fromDate) || '—' }}</b><small>{{ dayName(r.fromDate) }}</small></div>
+          <div><span>To</span><b>{{ fmtDate(r.toDate) || '—' }}</b><small>{{ dayName(r.toDate) }}</small></div>
+          <div><span>Duration</span><b>{{ r.noOfDays ?? '—' }}</b><small>{{ r.noOfDays === 1 ? 'day' : 'days' }}</small></div>
+          <div><span>Documents</span><b>{{ r.fileCount }}</b><small>{{ r.fileCount === 1 ? 'PDF file' : 'PDF files' }}</small></div>
+        </section>
+
+        <section class="lr-reason">
+          <i class="fas fa-quote-left"></i>
+          <div><span>Reason</span><p>{{ r.reason || 'No reason was given.' }}</p></div>
+        </section>
+
+        <!-- approval trail -->
+        <div class="lr-md-sec"><span>Approval trail</span></div>
+        <ol class="lr-tl">
+          <li class="s-approved">
+            <span class="lr-tl-dot"><i class="fas fa-paper-plane"></i></span>
+            <div class="lr-tl-body">
+              <div class="lr-tl-head"><b>Submitted</b><span class="lr-tl-chip s-approved">Done</span></div>
+              <small>In the old {{ r.source === 'A' ? 'Axpert' : 'portal' }}</small>
+            </div>
+          </li>
+          <li [ngClass]="stepCls(r.handoverStatus)">
+            <span class="lr-tl-dot"><i class="fas" [ngClass]="stepIcon(r.handoverStatus)"></i></span>
+            <div class="lr-tl-body">
+              <div class="lr-tl-head"><b>Handover</b><span class="lr-tl-chip" [ngClass]="stepCls(r.handoverStatus)">{{ stepLabel(r.handoverStatus) }}</span></div>
+              @if (r.handoverStatus !== 'N') { <small>{{ stepWho(r.handoverName, r.handoverId, r.handoverOn) }}</small> }
+              @else { <small>No handover person — the request went straight to the HOD</small> }
+              @if (r.handoverNotes) { <p>{{ r.handoverNotes }}</p> }
+            </div>
+          </li>
+          <li [ngClass]="stepCls(r.hodStatus)">
+            <span class="lr-tl-dot"><i class="fas" [ngClass]="stepIcon(r.hodStatus)"></i></span>
+            <div class="lr-tl-body">
+              <div class="lr-tl-head"><b>HOD approval</b><span class="lr-tl-chip" [ngClass]="stepCls(r.hodStatus)">{{ stepLabel(r.hodStatus) }}</span></div>
+              <small>{{ stepWho(r.hodName, r.hodId, r.hodOn) || '—' }}</small>
+              @if (r.hodNotes) { <p>{{ r.hodNotes }}</p> }
+            </div>
+          </li>
+          @if (r.status === 'Cancelled') {
+            <li class="s-none">
+              <span class="lr-tl-dot"><i class="fas fa-ban"></i></span>
+              <div class="lr-tl-body">
+                <div class="lr-tl-head"><b>Cancelled in Axpert</b><span class="lr-tl-chip s-none">Inactive</span></div>
+                <small>The request was made inactive in the ERP</small>
+              </div>
+            </li>
+          }
+        </ol>
+
+        <!-- documents -->
+        <div class="lr-md-sec"><span>Documents</span><span class="lr-md-count">{{ r.fileCount }}</span></div>
+        @if (r.fileCount > 0) {
+          <div class="lr-docs">
+            @for (i of docNumbers(r); track i) {
+              <div class="lr-doc" [class.on]="docIndex === i && !!docUrl" [class.missing]="docMissing.has(i)">
+                <span class="lr-doc-ic"><i class="fas fa-file-pdf"></i></span>
+                <div class="lr-doc-tx">
+                  <b>Document {{ i + 1 }}</b>
+                  <small>{{ docMissing.has(i) ? 'Not available on this server' : 'PDF · uploaded in the old portal' }}</small>
+                </div>
+                @if (docLoading && docIndex === i) {
+                  <span class="lr-doc-spin"><i class="fas fa-spinner fa-spin"></i></span>
+                } @else if (!docMissing.has(i)) {
+                  <button type="button" class="lr-doc-btn" (click)="viewDoc(i)"><i class="far fa-eye"></i><span>{{ docIndex === i && docUrl ? 'Showing' : 'View' }}</span></button>
+                  <button type="button" class="lr-doc-btn icon" (click)="downloadDoc(i, $event)" title="Download" aria-label="Download"><i class="fas fa-download"></i></button>
+                }
+              </div>
+            }
+          </div>
+          @if (docMissing.size) {
+            <div class="lr-md-note"><i class="fas fa-circle-info"></i>
+              <span>Old documents are read from the old portal's file store. They open once the portal runs on the server that holds those files.</span></div>
+          }
+          @if (docError) { <div class="lr-md-note err"><i class="fas fa-triangle-exclamation"></i><span>{{ docError }}</span></div> }
+          @if (docUrl) {
+            <iframe class="lr-md-pdf" [src]="docUrl" title="Leave document"></iframe>
+          }
+        } @else {
+          <div class="lr-md-note"><i class="far fa-folder-open"></i><span>No documents were uploaded with this request.</span></div>
+        }
+      </div>
+
+      <!-- actions -->
+      <div class="lr-md-foot">
+        <button type="button" class="la-clear" (click)="closeOld()">Close</button>
+        <span class="lr-md-foot-r">
+          <button type="button" class="la-chip" (click)="oldPdf('print')" [disabled]="!!making">
+            <i class="fas" [ngClass]="making === 'print' ? 'fa-spinner fa-spin' : 'fa-print'"></i>Print
+          </button>
+          <button type="button" class="la-search lr-md-primary" (click)="oldPdf('pdf')" [disabled]="!!making">
+            <i class="fas" [ngClass]="making === 'pdf' ? 'fa-spinner fa-spin' : 'fa-file-pdf'"></i>PDF report
+          </button>
+        </span>
+      </div>
+    </div>
   }
 </div>

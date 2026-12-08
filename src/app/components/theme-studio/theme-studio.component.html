@@ -1,0 +1,216 @@
+<div class="ts" role="dialog" aria-label="Theme studio" (click)="openPalette = null; confirmDelete = null">
+
+  <!-- head -->
+  <div class="ts-head">
+    <span class="ts-logo"><i class="fas fa-palette"></i></span>
+    <div class="ts-titles">
+      <div class="ts-title">Theme Studio</div>
+      <div class="ts-sub">{{ tab === 'presets' ? 'Pick a look for the whole portal' : 'Mix your own colours — the portal changes as you go' }}</div>
+    </div>
+    <button type="button" class="ts-x" (click)="close.emit()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+  </div>
+
+  <!-- tabs -->
+  <div class="ts-tabs" [class.right]="tab === 'create'">
+    <span class="ts-tab-ind" aria-hidden="true"></span>
+    <button type="button" class="ts-tab" [class.on]="tab === 'presets'" (click)="setTab('presets', $event)">
+      <i class="fas fa-swatchbook"></i> Themes
+    </button>
+    <button type="button" class="ts-tab" [class.on]="tab === 'create'" (click)="setTab('create', $event)">
+      <i class="fas fa-sliders"></i> Create your own
+    </button>
+  </div>
+
+  <!-- ═══════════════ PRESETS ═══════════════ -->
+  <div class="ts-body" *ngIf="tab === 'presets'">
+
+    <!-- my themes -->
+    <div class="ts-sec">
+      <div class="ts-sec-h"><i class="fas fa-heart"></i> My themes <span class="ts-count" *ngIf="customs.length">{{ customs.length }}</span></div>
+      <div class="ts-grid">
+        <button type="button" class="ts-sw ts-new" (click)="setTab('create', $event)" style="--i:0">
+          <span class="ts-mini ts-mini-new"><i class="fas fa-plus"></i></span>
+          <span class="ts-name">New theme</span>
+        </button>
+        <div class="ts-sw-wrap" *ngFor="let t of customs; let i = index; trackBy: trackBy">
+          <button type="button" class="ts-sw" [class.on]="current === t.id" (click)="pick(t, $event)" [title]="t.label" [style.--i]="i + 1">
+            <ng-container *ngTemplateOutlet="mini; context: { $implicit: t }"></ng-container>
+            <span class="ts-name">{{ t.label }}</span>
+          </button>
+          <div class="ts-sw-tools">
+            <button type="button" (click)="edit(t, $event)" title="Edit"><i class="fas fa-pen"></i></button>
+            <button type="button" class="del" (click)="askDelete(t, $event)" title="Delete"><i class="fas fa-trash"></i></button>
+          </div>
+          <div class="ts-confirm" *ngIf="confirmDelete === t.id" (click)="$event.stopPropagation()">
+            Delete “{{ t.label }}”?
+            <span>
+              <button type="button" (click)="askDelete(t, $event)">Keep</button>
+              <button type="button" class="del" (click)="doDelete(t, $event)">Delete</button>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ts-sec">
+      <div class="ts-sec-h"><i class="fas fa-star"></i> Classic</div>
+      <div class="ts-grid">
+        <button type="button" class="ts-sw" *ngFor="let t of classic; let i = index; trackBy: trackBy"
+                [class.on]="current === t.id" (click)="pick(t, $event)" [title]="t.label" [style.--i]="i">
+          <ng-container *ngTemplateOutlet="mini; context: { $implicit: t }"></ng-container>
+          <span class="ts-name">{{ t.label }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="ts-sec">
+      <div class="ts-sec-h"><i class="fas fa-moon"></i> Dark</div>
+      <div class="ts-grid">
+        <button type="button" class="ts-sw" *ngFor="let t of darkPresets; let i = index; trackBy: trackBy"
+                [class.on]="current === t.id" (click)="pick(t, $event)" [title]="t.label" [style.--i]="i">
+          <ng-container *ngTemplateOutlet="mini; context: { $implicit: t }"></ng-container>
+          <span class="ts-name">{{ t.label }}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="ts-sec">
+      <div class="ts-sec-h"><i class="fas fa-sun"></i> Light</div>
+      <div class="ts-grid">
+        <button type="button" class="ts-sw" *ngFor="let t of lightPresets; let i = index; trackBy: trackBy"
+                [class.on]="current === t.id" (click)="pick(t, $event)" [title]="t.label" [style.--i]="i">
+          <ng-container *ngTemplateOutlet="mini; context: { $implicit: t }"></ng-container>
+          <span class="ts-name">{{ t.label }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ CREATE ═══════════════ -->
+  <div class="ts-body ts-create" *ngIf="tab === 'create'">
+
+    <!-- live preview window -->
+    <div class="ts-win" [style.background]="pageBg(draft)" [class.is-dark]="draft.mode === 'dark'" [class.ink-dark]="inkDark(draft)">
+      <div class="ts-win-side" [style.background]="sideBg(draft)" [class.glass]="draft.style === 'glass' && draft.mode === 'dark'">
+        <span class="ts-win-logo"></span>
+        <span class="ts-win-item on"><b [style.background]="draft.accent"></b><i></i></span>
+        <span class="ts-win-item"><b></b><i></i></span>
+        <span class="ts-win-item"><b></b><i></i></span>
+        <span class="ts-win-item"><b></b><i></i></span>
+      </div>
+      <div class="ts-win-main">
+        <div class="ts-win-head" [style.background]="cardBg(draft)">
+          <i></i><span class="ts-win-pill" [style.background]="draft.accent"></span>
+        </div>
+        <div class="ts-win-cards">
+          <div class="ts-win-card" [style.background]="cardBg(draft)">
+            <span class="k" [style.background]="soft(draft.accent, .25)"></span>
+            <span class="v" [style.background]="draft.accent"></span>
+          </div>
+          <div class="ts-win-card" [style.background]="cardBg(draft)">
+            <span class="k" [style.background]="soft(draft.c2, .3)"></span>
+            <span class="v" [style.background]="draft.c2"></span>
+          </div>
+          <div class="ts-win-card wide" [style.background]="cardBg(draft)">
+            <span class="bar" style="--h:45%" [style.background]="draft.accent"></span>
+            <span class="bar" style="--h:75%" [style.background]="draft.c2"></span>
+            <span class="bar" style="--h:58%" [style.background]="draft.accent"></span>
+            <span class="bar" style="--h:90%" [style.background]="draft.c2"></span>
+            <span class="bar" style="--h:66%" [style.background]="draft.accent"></span>
+          </div>
+        </div>
+      </div>
+      <span class="ts-live"><i></i> Live on the portal</span>
+    </div>
+
+    <!-- name + mode -->
+    <div class="ts-row2">
+      <label class="ts-field">
+        <span>Theme name</span>
+        <input type="text" maxlength="24" placeholder="e.g. My Blue Night" [(ngModel)]="draft.label"
+               (click)="$event.stopPropagation()">
+      </label>
+      <div class="ts-field">
+        <span>Pages</span>
+        <div class="ts-seg">
+          <button type="button" [class.on]="draft.mode === 'light'" (click)="setMode('light', $event)"><i class="fas fa-sun"></i> Light</button>
+          <button type="button" [class.on]="draft.mode === 'dark'" (click)="setMode('dark', $event)"><i class="fas fa-moon"></i> Dark</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- colours -->
+    <div class="ts-colours">
+      <div class="ts-colour" *ngFor="let row of colourRows">
+        <label class="ts-dot" [style.background]="draft[row.key]" [style.--glow]="soft(draft[row.key], .45)" (click)="$event.stopPropagation()">
+          <input type="color" [value]="draft[row.key]" (input)="setColour(row.key, $any($event.target).value)" [attr.aria-label]="row.label">
+        </label>
+        <div class="ts-colour-tx">
+          <span class="lbl">{{ row.label }} <em>{{ row.hint }}</em></span>
+          <input class="hex" type="text" maxlength="7" spellcheck="false" [value]="hexText[row.key]"
+                 (input)="onHexInput(row.key, $any($event.target).value)" (click)="$event.stopPropagation()">
+        </div>
+        <button type="button" class="ts-pal-btn" [class.on]="openPalette === row.key" (click)="togglePalette(row.key, $event)" title="Ready colours">
+          <i class="fas fa-grip"></i>
+        </button>
+        <div class="ts-pal" *ngIf="openPalette === row.key" (click)="$event.stopPropagation()">
+          <button type="button" *ngFor="let c of palette; let i = index" [style.background]="c" [style.--i]="i"
+                  [class.on]="draft[row.key] === c.toLowerCase()" (click)="setColour(row.key, c); openPalette = null" [title]="c"></button>
+        </div>
+      </div>
+      <div class="ts-quick">
+        <button type="button" (click)="surprise($event)"><i class="fas fa-dice"></i> Surprise me</button>
+        <button type="button" (click)="swap($event)"><i class="fas fa-right-left"></i> Swap 1 ↔ 2</button>
+      </div>
+    </div>
+
+    <!-- sidebar style -->
+    <div class="ts-field">
+      <span>Sidebar style</span>
+      <div class="ts-seg three">
+        <button type="button" *ngFor="let s of styles" [class.on]="draft.style === s.key"
+                [disabled]="s.key === 'glass' && draft.mode === 'light'"
+                [title]="s.key === 'glass' && draft.mode === 'light' ? 'Glass needs dark pages' : s.label"
+                (click)="setStyle(s.key, $event)"><i class="fas" [ngClass]="s.icon"></i> {{ s.label }}</button>
+      </div>
+    </div>
+
+    <!-- sliders -->
+    <label class="ts-field ts-slider" *ngIf="draft.style !== 'solid'" (click)="$event.stopPropagation()">
+      <span>Mix direction <b>{{ draft.angle }}°</b></span>
+      <input type="range" min="0" max="360" step="5" [(ngModel)]="draft.angle" (ngModelChange)="live()" [style.--track]="trackBg('angle')">
+    </label>
+    <label class="ts-field ts-slider" (click)="$event.stopPropagation()">
+      <span>Colour on pages <b>{{ draft.tint }}%</b></span>
+      <input type="range" min="0" max="100" step="5" [(ngModel)]="draft.tint" (ngModelChange)="live()" [style.--track]="trackBg('tint')">
+    </label>
+
+    <div class="ts-actions">
+      <button type="button" class="ts-btn ghost" (click)="cancel($event)">Cancel</button>
+      <button type="button" class="ts-btn primary" (click)="save($event)"
+              [style.background]="'linear-gradient(135deg,' + draft.c1 + ',' + draft.c2 + ')'"
+              [class.ink-dark]="inkDark(draft)">
+        <i class="fas fa-check"></i> {{ editingId ? 'Save changes' : 'Save theme' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- motion -->
+  <div class="ts-foot">
+    <span><i class="fas fa-film"></i> Animations &amp; motion</span>
+    <button type="button" class="ts-switch" role="switch" [attr.aria-checked]="motion" [class.on]="motion"
+            (click)="setMotion(!motion, $event)"><i></i></button>
+  </div>
+</div>
+
+<!-- one theme card: a tiny portal (page + sidebar + card) in the theme's colours -->
+<ng-template #mini let-t>
+  <span class="ts-mini" [style.background]="pageBg(t)" [class.ink-dark]="inkDark(t)">
+    <span class="ts-mini-side" [style.background]="sideBg(t)"><i></i><i [style.background]="t.accent"></i><i></i></span>
+    <span class="ts-mini-main">
+      <span class="ts-mini-bar" [style.background]="cardBg(t)"></span>
+      <span class="ts-mini-card" [style.background]="cardBg(t)"><b [style.background]="t.accent"></b><b [style.background]="t.c2"></b></span>
+    </span>
+    <span class="ts-check" *ngIf="current === t.id"><i class="fas fa-check"></i></span>
+  </span>
+</ng-template>

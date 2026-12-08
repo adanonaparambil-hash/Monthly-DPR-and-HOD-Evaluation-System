@@ -1,0 +1,133 @@
+/* What's New popup. Own tokens; dark mode via :host-context(.dark-theme) (the class sits on <body>).
+   No h1–h6 here: styles.css makes headings gradient-transparent. */
+:host {
+  --wn-bg: #ffffff;
+  --wn-soft: #f4f7fb;
+  --wn-line: #e3e8ef;
+  --wn-ink: #142033;
+  --wn-ink2: #3c4a5e;
+  --wn-mute: #6b7789;
+  --wn-scrim: rgba(10, 18, 30, 0.55);
+  --wn-shadow: 0 30px 80px -20px rgba(10, 20, 40, 0.45);
+}
+:host-context(.dark-theme) {
+  --wn-bg: #16212b;
+  --wn-soft: #1c2a36;
+  --wn-line: rgba(255, 255, 255, 0.1);
+  --wn-ink: #e8eef4;
+  --wn-ink2: #c4d0db;
+  --wn-mute: #93a3b3;
+  --wn-scrim: rgba(0, 0, 0, 0.65);
+  --wn-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+}
+
+.wn-overlay {
+  position: fixed; inset: 0; z-index: 10050;
+  display: grid; place-items: center; padding: 16px;
+  background: var(--wn-scrim);
+  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
+  animation: wnFade 0.2s ease both;
+}
+.wn-card {
+  width: min(880px, 100%); max-height: calc(100vh - 32px);
+  display: flex; flex-direction: column; overflow: hidden;
+  background: var(--wn-bg); color: var(--wn-ink);
+  border: 1px solid var(--wn-line); border-radius: 20px; box-shadow: var(--wn-shadow);
+  animation: wnRise 0.35s cubic-bezier(.22, 1, .36, 1) both;
+}
+
+/* header */
+.wn-head { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--wn-line); }
+.wn-spark { width: 40px; height: 40px; flex: 0 0 40px; display: grid; place-items: center; border-radius: 12px;
+  background: linear-gradient(135deg, #f59e0b, #ec4899 60%, #6366f1); color: #fff; font-size: 17px; }
+.wn-head-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wn-head-tx b { font-size: 17px; font-weight: 800; color: var(--wn-ink); }
+.wn-head-tx small { font-size: 12.5px; color: var(--wn-mute); }
+.wn-x { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--wn-line); background: transparent; color: var(--wn-mute); cursor: pointer; }
+.wn-x:hover { color: var(--wn-ink); background: var(--wn-soft); }
+
+/* body */
+.wn-body { display: flex; min-height: 0; flex: 1; overflow: auto; }
+.wn-rail { flex: 0 0 230px; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-right: 1px solid var(--wn-line); background: var(--wn-soft); }
+.wn-mod { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; text-align: left;
+  border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--wn-ink); cursor: pointer; }
+.wn-mod:hover { background: var(--wn-bg); }
+.wn-mod.on { background: var(--wn-bg); border-color: color-mix(in srgb, var(--c) 45%, var(--wn-line)); box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--c) 70%, transparent); }
+.wn-mod-ic { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 10px; color: #fff; background: var(--c); font-size: 14px; }
+.wn-mod-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.wn-mod-tx b { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wn-mod-tx small { font-size: 11.5px; color: var(--wn-mute); }
+.wn-new { font-size: 10px; font-weight: 800; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 999px; background: #ef4444; color: #fff; }
+
+.wn-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 18px 20px; }
+.wn-hero { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; color: #fff;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--c) 92%, #0f172a), color-mix(in srgb, var(--c) 55%, #0f172a)); }
+.wn-hero-ic { width: 54px; height: 54px; flex: 0 0 54px; display: grid; place-items: center; border-radius: 16px; font-size: 24px;
+  background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.3); }
+.wn-tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.2); }
+.wn-tag i { font-size: 9px; }
+.wn-title { margin-top: 4px; font-size: 21px; font-weight: 800; line-height: 1.2; color: #fff; }
+.wn-hero p { margin: 3px 0 0; font-size: 13.5px; color: rgba(255, 255, 255, 0.88); }
+
+.wn-slide { display: flex; gap: 14px; align-items: flex-start; min-height: 150px; animation: wnSlide 0.25s ease both; }
+.wn-slide-ic { width: 44px; height: 44px; flex: 0 0 44px; display: grid; place-items: center; border-radius: 12px; font-size: 18px;
+  color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.wn-slide-tx { flex: 1; min-width: 0; }
+.wn-stepno { font-size: 11.5px; font-weight: 700; color: var(--wn-mute); text-transform: uppercase; letter-spacing: 0.05em; }
+.wn-slide-title { margin: 2px 0 4px; font-size: 17px; font-weight: 800; color: var(--wn-ink); }
+.wn-slide-tx p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--wn-ink2); }
+.wn-slide-tx ul { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.wn-slide-tx li { display: flex; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--wn-ink2); }
+.wn-slide-tx li i { margin-top: 3px; font-size: 11px; color: var(--c); }
+
+.wn-dots { display: flex; gap: 6px; }
+.wn-dots button { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: var(--wn-line); cursor: pointer; transition: width 0.2s, background 0.2s; }
+.wn-dots button.done { background: color-mix(in srgb, var(--c) 45%, var(--wn-line)); }
+.wn-dots button.on { width: 22px; background: var(--c); }
+
+.wn-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wn-grow { flex: 1; }
+.wn-btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 10px; font-size: 13.5px; font-weight: 700;
+  border: 1px solid var(--wn-line); background: var(--wn-bg); color: var(--wn-ink); cursor: pointer; white-space: nowrap; }
+.wn-btn:disabled { opacity: 0.45; cursor: default; }
+.wn-btn.ghost:hover:not(:disabled) { background: var(--wn-soft); }
+.wn-btn.soft { color: var(--c, #10b981); border-color: color-mix(in srgb, var(--c, #10b981) 35%, var(--wn-line)); background: color-mix(in srgb, var(--c, #10b981) 8%, var(--wn-bg)); }
+.wn-btn.soft:hover { background: color-mix(in srgb, var(--c, #10b981) 16%, var(--wn-bg)); }
+.wn-btn.primary { color: #fff; border-color: transparent; background: var(--c, #10b981); box-shadow: 0 8px 18px -10px var(--c, #10b981); }
+.wn-btn.primary:hover { filter: brightness(1.06); }
+.wn-btn.sm { height: 32px; font-size: 12.5px; padding: 0 10px; }
+
+.wn-empty { display: flex; align-items: center; gap: 10px; padding: 34px 20px; justify-content: center; color: var(--wn-mute); font-size: 14px; }
+.wn-empty i { color: #10b981; font-size: 20px; }
+
+/* footer */
+.wn-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--wn-line); background: var(--wn-soft); font-size: 12.5px; color: var(--wn-mute); }
+.wn-foot b { color: var(--wn-ink2); }
+.wn-link { border: 0; background: none; color: var(--wn-mute); font-size: 12.5px; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.wn-link:hover { color: var(--wn-ink); }
+
+@keyframes wnFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wnRise { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes wnSlide { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .wn-overlay, .wn-card, .wn-slide { animation: none; } }
+
+/* phones / tablets */
+@media (max-width: 768px) {
+  .wn-body { flex-direction: column; }
+  .wn-rail { flex: none; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--wn-line); padding: 10px; scrollbar-width: none; }
+  .wn-rail::-webkit-scrollbar { display: none; }
+  .wn-mod { width: auto; flex: 0 0 auto; }
+  .wn-main { padding: 14px; }
+  .wn-slide { min-height: 0; }
+}
+@media (max-width: 480px) {
+  .wn-overlay { padding: 8px; }
+  .wn-card { max-height: calc(100vh - 16px); border-radius: 16px; }
+  .wn-hero { padding: 12px; }
+  .wn-hero-ic { width: 44px; height: 44px; flex-basis: 44px; font-size: 19px; }
+  .wn-title { font-size: 18px; }
+  .wn-actions .wn-btn { flex: 1 1 auto; justify-content: center; }
+  .wn-actions .wn-grow { display: none; }
+  .wn-foot span { display: none; }
+}

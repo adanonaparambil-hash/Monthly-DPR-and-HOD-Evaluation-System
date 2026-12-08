@@ -1,0 +1,567 @@
+/* ══════════════════════════════════════════════════════════════════
+   THEME ENGINE (th-*) — Theme Studio presets + users' own themes
+   Loaded after layout.css (styleUrls). Classes come from
+   services/theme.ts (layoutClasses); colours from the --th-* variables
+   it sets on <html>. The 5 classic themes in layout.css are untouched;
+   th-flow / th-motion below also animate them.
+   ══════════════════════════════════════════════════════════════════ */
+.layout-container.th-custom .sidebar {
+  background: var(--th-sidebar-bg);
+  box-shadow: 4px 0 26px color-mix(in srgb, var(--th-c2) 28%, transparent);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+.layout-container.th-custom .sidebar .snav { --c-active: var(--th-accent); }
+.layout-container.th-custom .sidebar .snav .sn-leaf.active::after {
+  background: var(--th-accent);
+  box-shadow: 0 0 0 3px var(--th-accent-soft);
+}
+.layout-container.th-custom .sidebar .sn-foot { background: color-mix(in srgb, var(--th-c1) 62%, transparent); }
+.layout-container.th-custom:not(.th-ink-dark) .sidebar { text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+
+/* header picks up the theme accent */
+.layout-container.th-custom .header {
+  --hd-green: var(--th-accent-ink);
+  border-bottom-color: color-mix(in srgb, var(--th-accent) 28%, transparent);
+}
+
+/* site-wide colour layer: screen (dark pages) / multiply (light pages) */
+.layout-container.th-custom .theme-tint {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+  mix-blend-mode: var(--th-blend, screen);
+  background: var(--th-tint) !important;
+}
+
+/* pale sidebar colours → dark text instead of white */
+.layout-container.th-ink-dark .sidebar {
+  color: #0f172a;
+  border-right-color: rgba(15, 23, 42, 0.1);
+  scrollbar-color: rgba(15, 23, 42, 0.25) transparent;
+}
+.layout-container.th-ink-dark .sidebar .snav {
+  --sn-ink: rgba(15, 23, 42, 0.82);
+  --sn-mute: rgba(15, 23, 42, 0.5);
+  --sn-line: rgba(15, 23, 42, 0.14);
+  --sn-hover: rgba(15, 23, 42, 0.06);
+  --sn-active: rgba(255, 255, 255, 0.62);
+}
+.layout-container.th-ink-dark .sidebar .snav .sn-item:hover,
+.layout-container.th-ink-dark .sidebar .snav .sn-item.active,
+.layout-container.th-ink-dark .sidebar .snav .sn-leaf:hover,
+.layout-container.th-ink-dark .sidebar .snav .sn-leaf.active,
+.layout-container.th-ink-dark .sidebar .snav .sn-group.open > .sn-item .sn-chev,
+.layout-container.th-ink-dark .sidebar .snav .sn-item:hover .sn-ext,
+.layout-container.th-ink-dark .sidebar .snav .sn-leaf:hover .sn-ext { color: #0f172a; }
+.layout-container.th-ink-dark .sidebar .snav .sn-leaf { color: rgba(15, 23, 42, 0.72); }
+.layout-container.th-ink-dark .sidebar .snav .sn-leaf::after { background: rgba(15, 23, 42, 0.3); }
+.layout-container.th-ink-dark .sidebar .snav .sn-item:focus-visible { outline-color: rgba(15, 23, 42, 0.6); }
+.layout-container.th-ink-dark .sidebar .snav .sn-item.active { box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08), 0 6px 16px rgba(15, 23, 42, 0.1); }
+.layout-container.th-ink-dark .sidebar .sn-foot { background: rgba(255, 255, 255, 0.45); border-top-color: rgba(15, 23, 42, 0.1); }
+.layout-container.th-ink-dark .sidebar .sn-foot .sn-me { color: #0f172a; background: rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08); }
+.layout-container.th-ink-dark .sidebar .sn-foot .sn-me-tx b { color: #0f172a; }
+.layout-container.th-ink-dark .sidebar .sn-foot .sn-me-tx small,
+.layout-container.th-ink-dark .sidebar .sn-foot .sn-me-go,
+.layout-container.th-ink-dark .sidebar .sn-foot .sn-status { color: rgba(15, 23, 42, 0.6); }
+.layout-container.th-ink-dark .sidebar .sidebar-logo-image { filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.45)); }
+
+/* ══════════════════════════════════════════════════════════════════
+   MOTION (th-motion) — the user's "Animations & motion" switch; never
+   when the OS asks for reduced motion (theme.ts leaves the class off)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* sidebar colours slowly flow, with a soft light in the top corner */
+.layout-container.th-motion.th-flow:not(.glass-theme) .sidebar {
+  background:
+    radial-gradient(130% 55% at 0% 0%, rgba(255, 255, 255, 0.14), transparent 60%),
+    var(--th-flow);
+  background-size: 100% 100%, 320% 320%;
+  animation: thFlow 24s ease-in-out infinite alternate;
+}
+@keyframes thFlow {
+  from { background-position: 0 0, 0% 30%; }
+  to   { background-position: 0 0, 100% 70%; }
+}
+
+/* menu items glide in one after another when the sidebar loads */
+.layout-container.th-motion .sidebar .logo { animation: thLogoIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.layout-container.th-motion .sidebar .snav > * {
+  animation: thNavIn 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--th-i, 0) * 26ms + 60ms);
+}
+.layout-container.th-motion .sidebar .snav > :nth-child(2)  { --th-i: 1; }
+.layout-container.th-motion .sidebar .snav > :nth-child(3)  { --th-i: 2; }
+.layout-container.th-motion .sidebar .snav > :nth-child(4)  { --th-i: 3; }
+.layout-container.th-motion .sidebar .snav > :nth-child(5)  { --th-i: 4; }
+.layout-container.th-motion .sidebar .snav > :nth-child(6)  { --th-i: 5; }
+.layout-container.th-motion .sidebar .snav > :nth-child(7)  { --th-i: 6; }
+.layout-container.th-motion .sidebar .snav > :nth-child(8)  { --th-i: 7; }
+.layout-container.th-motion .sidebar .snav > :nth-child(9)  { --th-i: 8; }
+.layout-container.th-motion .sidebar .snav > :nth-child(10) { --th-i: 9; }
+.layout-container.th-motion .sidebar .snav > :nth-child(11) { --th-i: 10; }
+.layout-container.th-motion .sidebar .snav > :nth-child(12) { --th-i: 11; }
+.layout-container.th-motion .sidebar .snav > :nth-child(13) { --th-i: 12; }
+.layout-container.th-motion .sidebar .snav > :nth-child(14) { --th-i: 13; }
+.layout-container.th-motion .sidebar .snav > :nth-child(15) { --th-i: 14; }
+.layout-container.th-motion .sidebar .snav > :nth-child(16) { --th-i: 15; }
+.layout-container.th-motion .sidebar .snav > :nth-child(17) { --th-i: 16; }
+.layout-container.th-motion .sidebar .snav > :nth-child(18) { --th-i: 17; }
+.layout-container.th-motion .sidebar .snav > :nth-child(n+19) { --th-i: 18; }
+@keyframes thNavIn { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@keyframes thLogoIn { from { opacity: 0; transform: translateY(-8px) scale(0.96); } to { opacity: 1; transform: none; } }
+.layout-container.th-motion.rtl .sidebar .snav > * { animation-name: thNavInRtl; }
+@keyframes thNavInRtl { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+
+/* submenu children unfold */
+.layout-container.th-motion .sidebar .snav .sn-tree > * { animation: thLeafIn 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.layout-container.th-motion .sidebar .snav .sn-tree > :nth-child(2) { animation-delay: 0.04s; }
+.layout-container.th-motion .sidebar .snav .sn-tree > :nth-child(3) { animation-delay: 0.08s; }
+.layout-container.th-motion .sidebar .snav .sn-tree > :nth-child(4) { animation-delay: 0.12s; }
+.layout-container.th-motion .sidebar .snav .sn-tree > :nth-child(5) { animation-delay: 0.16s; }
+.layout-container.th-motion .sidebar .snav .sn-tree > :nth-child(n+6) { animation-delay: 0.2s; }
+@keyframes thLeafIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* hover: label nudges, icon tile lifts */
+.layout-container.th-motion .sidebar .snav .sn-tx { transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.layout-container.th-motion .sidebar .snav .sn-item:hover .sn-tx,
+.layout-container.th-motion .sidebar .snav .sn-leaf:hover .sn-tx { transform: translateX(3px); }
+.layout-container.th-motion.rtl .sidebar .snav .sn-item:hover .sn-tx,
+.layout-container.th-motion.rtl .sidebar .snav .sn-leaf:hover .sn-tx { transform: translateX(-3px); }
+.layout-container.th-motion .sidebar .snav .sn-item:hover .sn-ic { transform: translateY(-2px) scale(1.08) rotate(-4deg); }
+
+/* the open page: glowing marker, icon pops, light sweeps across */
+.layout-container.th-motion .sidebar .snav .sn-item.active::before { animation: thBar 2.6s ease-in-out infinite; }
+.layout-container.th-motion .sidebar .snav .sn-item.active .sn-ic { animation: thIcPop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.5); }
+.layout-container.th-motion .sidebar .snav .sn-item.active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 25%, rgba(255, 255, 255, 0.16) 50%, transparent 75%);
+  background-size: 260% 100%;
+  animation: thSweep 4.5s ease-in-out infinite;
+}
+@keyframes thBar {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; opacity: 1; }
+  50%      { box-shadow: 0 0 12px 2px var(--c-active, #6ee7b7); opacity: 0.85; }
+}
+@keyframes thIcPop { 0% { transform: scale(0.8); } 60% { transform: scale(1.12); } 100% { transform: none; } }
+@keyframes thSweep { 0% { background-position: 160% 0; } 45%, 100% { background-position: -60% 0; } }
+
+/* header: icon buttons wiggle on hover */
+.layout-container.th-motion .header .hd-ibtn > i { transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.5); }
+.layout-container.th-motion .header .hd-ibtn:hover > i { transform: rotate(-12deg) scale(1.12); }
+
+/* page content rises in on each route */
+.layout-container.th-motion .content > :not(router-outlet) { animation: thPageIn 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes thPageIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* ══════════════════════════════════════════════════════════════════
+   HEADER BUTTONS (2026-12-03)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Menu button: three lines that morph ─────────────────────────────
+   sidebar open   → staggered lines; hover → "collapse" arrow (←)
+   sidebar closed → even lines;      hover → lines ripple            */
+.header .hd-menu-btn .hd-burger {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 14px;
+}
+.header .hd-menu-btn .hd-burger i {
+  position: absolute;
+  left: 0;
+  height: 2.4px;
+  width: 100%;
+  border-radius: 3px;
+  background: currentColor;
+  transform-origin: 1px 50%;
+  transition: top 0.38s cubic-bezier(0.65, 0, 0.35, 1), width 0.38s cubic-bezier(0.65, 0, 0.35, 1),
+              transform 0.38s cubic-bezier(0.65, 0, 0.35, 1), background 0.25s ease;
+}
+.header .hd-menu-btn .hd-burger i:nth-child(1) { top: 0; }
+.header .hd-menu-btn .hd-burger i:nth-child(2) { top: 5.8px; }
+.header .hd-menu-btn .hd-burger i:nth-child(3) { top: 11.6px; }
+/* open: staggered, the middle line wears the accent */
+.header .hd-menu-btn.is-open .hd-burger i:nth-child(2) { width: 72%; background: var(--hd-green); }
+.header .hd-menu-btn.is-open .hd-burger i:nth-child(3) { width: 46%; }
+/* open + hover: arrow pointing left = "hide the menu" */
+.header .hd-menu-btn.is-open:hover .hd-burger i:nth-child(1) { top: 5.8px; width: 52%; transform: rotate(-42deg); }
+.header .hd-menu-btn.is-open:hover .hd-burger i:nth-child(2) { width: 100%; }
+.header .hd-menu-btn.is-open:hover .hd-burger i:nth-child(3) { top: 5.8px; width: 52%; transform: rotate(42deg); }
+/* closed + hover: ripple */
+.header .hd-menu-btn:not(.is-open):hover .hd-burger i:nth-child(1) { width: 62%; }
+.header .hd-menu-btn:not(.is-open):hover .hd-burger i:nth-child(2) { width: 100%; background: var(--hd-green); }
+.header .hd-menu-btn:not(.is-open):hover .hd-burger i:nth-child(3) { width: 80%; }
+.header .hd-menu-btn:active .hd-burger { transform: scale(0.9); }
+.header .hd-menu-btn .hd-burger { transition: transform 0.15s ease; }
+
+/* ── Theme button: a glossy colour orb in the CURRENT theme's colours ─ */
+.header .hd-theme-btn .hd-orb {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: conic-gradient(from 200deg, var(--th-c1, #1B2A38), var(--th-c2, #10b981), var(--th-accent, #cc9933), var(--th-c1, #1B2A38));
+  box-shadow:
+    0 0 0 2px var(--hd-tile, #f2f7f5),
+    0 0 0 3.5px color-mix(in srgb, var(--th-c2, #10b981) 50%, transparent),
+    0 5px 12px color-mix(in srgb, var(--th-accent, #cc9933) 45%, transparent);
+  transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.3s ease;
+}
+/* gloss highlight */
+.header .hd-theme-btn .hd-orb b {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.95) 0 1.6px, rgba(255, 255, 255, 0.45) 3px, transparent 9px),
+              radial-gradient(circle at 70% 80%, rgba(0, 0, 0, 0.18), transparent 60%);
+}
+/* three small moons (the theme's colours) orbit while hovered / open */
+.header .hd-theme-btn .hd-orb em {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  border-radius: 50%;
+  opacity: 0;
+  transform: rotate(0deg) translateX(0) rotate(0deg);
+  transition: opacity 0.3s ease, transform 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+  box-shadow: 0 0 0 1.5px var(--hd-tile, #f2f7f5);
+}
+.header .hd-theme-btn .hd-orb em:nth-of-type(1) { background: var(--th-accent, #cc9933); --a: 0deg; }
+.header .hd-theme-btn .hd-orb em:nth-of-type(2) { background: var(--th-c2, #10b981); --a: 120deg; }
+.header .hd-theme-btn .hd-orb em:nth-of-type(3) { background: #fff; --a: 240deg; }
+.header .hd-theme-btn:hover .hd-orb,
+.header .hd-theme-btn.open .hd-orb { transform: rotate(180deg) scale(0.82); }
+.header .hd-theme-btn:hover .hd-orb em,
+.header .hd-theme-btn.open .hd-orb em {
+  opacity: 1;
+  transform: rotate(var(--a)) translateX(15px) rotate(calc(-1 * var(--a)));
+}
+.layout-container.th-motion .header .hd-theme-btn:hover .hd-orb em,
+.layout-container.th-motion .header .hd-theme-btn.open .hd-orb em { animation: thOrbit 2.6s linear infinite; }
+.layout-container.th-motion .header .hd-theme-btn .hd-orb { animation: thOrbBreath 5s ease-in-out infinite; }
+.layout-container.th-motion .header .hd-theme-btn:hover .hd-orb,
+.layout-container.th-motion .header .hd-theme-btn.open .hd-orb { animation: none; }
+@keyframes thOrbit {
+  from { transform: rotate(var(--a)) translateX(15px) rotate(calc(-1 * var(--a))); }
+  to   { transform: rotate(calc(var(--a) + 360deg)) translateX(15px) rotate(calc(-1 * var(--a) - 360deg)); }
+}
+@keyframes thOrbBreath {
+  0%, 100% { transform: rotate(0deg); }
+  50%      { transform: rotate(160deg); }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   SIDEBAR MENU — refreshed look (all themes) + motion extras
+   ══════════════════════════════════════════════════════════════════ */
+
+/* smoother show / hide of the whole sidebar (desktop) */
+@media (min-width: 769px) {
+  .layout-container .sidebar { transition: transform 0.5s cubic-bezier(0.7, 0, 0.25, 1), box-shadow 0.3s ease; }
+  .layout-container .main-area { transition: margin-left 0.5s cubic-bezier(0.7, 0, 0.25, 1), width 0.5s cubic-bezier(0.7, 0, 0.25, 1); }
+}
+
+/* active item: a soft pill in the theme accent, fading to the right */
+.layout-container .sidebar .snav .sn-item.active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-active, #6ee7b7) 26%, transparent), var(--sn-active) 75%);
+}
+.layout-container.rtl .sidebar .snav .sn-item.active {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--c-active, #6ee7b7) 26%, transparent), var(--sn-active) 75%);
+}
+/* hover: the row lights from the left */
+.layout-container .sidebar .snav .sn-item:not(.active):hover {
+  background: linear-gradient(90deg, var(--sn-hover), color-mix(in srgb, var(--sn-hover) 40%, transparent));
+}
+
+/* section headings: accent diamond before the label */
+.layout-container .sidebar .snav .sn-sec span { display: inline-flex; align-items: center; gap: 7px; }
+.layout-container .sidebar .snav .sn-sec span::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+  background: var(--c-active, #6ee7b7);
+  box-shadow: 0 0 8px var(--c-active, #6ee7b7);
+}
+
+/* chevrons spring open */
+.layout-container .sidebar .snav .sn-chev { transition: transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5), color 0.2s ease; }
+
+/* pointer spotlight (pointer position set by layout.ts initNavSpotlight) */
+.layout-container .sidebar .snav { position: relative; }
+.layout-container.th-motion .sidebar .snav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(200px circle at var(--mx, -400px) var(--my, -400px), rgba(255, 255, 255, 0.13), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.layout-container.th-motion .sidebar .snav.sn-lit::before { opacity: 1; }
+.layout-container.th-motion.th-ink-dark .sidebar .snav::before {
+  background: radial-gradient(200px circle at var(--mx, -400px) var(--my, -400px), rgba(255, 255, 255, 0.55), transparent 70%);
+}
+
+/* section line draws itself in */
+.layout-container.th-motion .sidebar .snav .sn-sec::after { transform-origin: left; animation: thLine 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both; }
+.layout-container.th-motion.rtl .sidebar .snav .sn-sec::after { transform-origin: right; }
+@keyframes thLine { from { transform: scaleX(0); } to { transform: none; } }
+
+/* open sub-page: its dot pulses */
+.layout-container.th-motion .sidebar .snav .sn-leaf.active::after { animation: thDot 2.2s ease-in-out infinite; }
+@keyframes thDot {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-active, #6ee7b7) 30%, transparent); }
+  50%      { box-shadow: 0 0 0 6px color-mix(in srgb, var(--c-active, #6ee7b7) 0%, transparent); }
+}
+
+/* logo: a light glints across every few seconds */
+.layout-container.th-motion .sidebar .logo { overflow: hidden; }
+.layout-container.th-motion .sidebar .logo::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: skewX(-18deg);
+  animation: thGlint 7s ease-in-out 1.2s infinite;
+}
+@keyframes thGlint { 0% { left: -60%; } 22%, 100% { left: 130%; } }
+
+/* re-opening the menu replays the item cascade */
+.layout-container.th-motion.sidebar-collapsed .sidebar .snav > *,
+.layout-container.th-motion.sidebar-collapsed .sidebar .snav .sn-sec::after { animation: none; }
+
+/* ══════════════════════════════════════════════════════════════════
+   SIDEBAR MENU v2 (2026-12-03, user: "still looks normal")
+   3D icon tiles · glowing active card with a travelling border light ·
+   one highlight that glides between rows (layout.ts sets --hl-*) ·
+   click ripple (layout.ts) · drifting lights in the sidebar colours.
+   --sn-ang is registered with @property in styles.css.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* the nav is its own layer so the glide pill / spotlight sit UNDER the rows */
+.layout-container .sidebar .snav { isolation: isolate; }
+.layout-container.th-motion .sidebar .snav::before { z-index: -1; }
+
+/* ── icon tiles: glossy 3D squares in each item's own colour ── */
+.layout-container .sidebar .snav .sn-ic {
+  position: relative;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c) 36%, transparent), color-mix(in srgb, var(--c) 10%, transparent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px color-mix(in srgb, var(--c) 40%, transparent),
+    0 5px 12px -6px color-mix(in srgb, var(--c) 70%, transparent);
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.4), box-shadow 0.3s ease, background 0.3s ease;
+}
+.layout-container .sidebar .snav .sn-item:hover .sn-ic {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 1px color-mix(in srgb, var(--c) 60%, transparent),
+    0 0 18px -2px color-mix(in srgb, var(--c) 65%, transparent);
+}
+.layout-container .sidebar .snav .sn-item.active .sn-ic {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--c) 62%, #fff), var(--c) 48%, color-mix(in srgb, var(--c) 68%, #000));
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent),
+    0 8px 18px -4px color-mix(in srgb, var(--c) 80%, transparent);
+}
+/* halo ring around the open page's tile */
+.layout-container .sidebar .snav .sn-item.active .sn-ic::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 14px;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(from var(--sn-ang, 0deg), var(--c), transparent 30%, color-mix(in srgb, var(--c) 60%, #fff) 50%, transparent 80%, var(--c));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.75;
+}
+
+/* ── the open page: a glowing card, accent rim, beam marker ── */
+.layout-container .sidebar .snav .sn-item.active {
+  --sn-pill: linear-gradient(90deg,
+    color-mix(in srgb, var(--c-active, #6ee7b7) 32%, transparent),
+    color-mix(in srgb, var(--c-active, #6ee7b7) 10%, var(--sn-active)) 62%,
+    var(--sn-active));
+  background: var(--sn-pill);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 10px 24px -10px color-mix(in srgb, var(--c-active, #6ee7b7) 70%, transparent),
+    0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.layout-container.rtl .sidebar .snav .sn-item.active {
+  --sn-pill: linear-gradient(270deg,
+    color-mix(in srgb, var(--c-active, #6ee7b7) 32%, transparent),
+    color-mix(in srgb, var(--c-active, #6ee7b7) 10%, var(--sn-active)) 62%,
+    var(--sn-active));
+}
+/* rim: a 1px gradient border (masked ring) — replaces the old sweep */
+.layout-container .sidebar .snav .sn-item.active::after,
+.layout-container.th-motion .sidebar .snav .sn-item.active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-active, #6ee7b7) 85%, #fff), rgba(255, 255, 255, 0.2) 45%, rgba(255, 255, 255, 0.05));
+  background-size: auto;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: none;
+}
+/* motion: a light travels round the rim, the tile halo turns */
+.layout-container.th-motion .sidebar .snav .sn-item.active::after {
+  background: conic-gradient(from var(--sn-ang, 0deg),
+    color-mix(in srgb, var(--c-active, #6ee7b7) 90%, #fff), transparent 18%,
+    rgba(255, 255, 255, 0.14) 50%, transparent 82%,
+    color-mix(in srgb, var(--c-active, #6ee7b7) 90%, #fff));
+  animation: thAng 4.5s linear infinite;
+}
+.layout-container.th-motion .sidebar .snav .sn-item.active .sn-ic::after { animation: thAng 3s linear infinite; }
+@keyframes thAng { to { --sn-ang: 360deg; } }
+
+/* marker: a short glowing beam instead of a flat bar */
+.layout-container .sidebar .snav .sn-item.active::before {
+  width: 4px;
+  top: 8px;
+  bottom: 8px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--c-active, #6ee7b7) 40%, #fff), var(--c-active, #6ee7b7) 50%, color-mix(in srgb, var(--c-active, #6ee7b7) 60%, transparent));
+  box-shadow: 0 0 10px var(--c-active, #6ee7b7), 0 0 22px color-mix(in srgb, var(--c-active, #6ee7b7) 50%, transparent);
+}
+
+/* ── gliding highlight (motion on, mouse only) ── */
+.layout-container.th-motion .sidebar .snav::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--hl-w, 0px);
+  height: var(--hl-h, 0px);
+  transform: translate(var(--hl-x, 0px), var(--hl-y, 0px));
+  border-radius: var(--hl-r, 12px);
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c-active, #6ee7b7), var(--c-active, #6ee7b7)) no-repeat 0 50% / 3px 44%,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 8px 20px -10px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  transition:
+    transform 0.42s cubic-bezier(0.3, 1.25, 0.45, 1),
+    width 0.42s cubic-bezier(0.3, 1.25, 0.45, 1),
+    height 0.42s cubic-bezier(0.3, 1.25, 0.45, 1),
+    border-radius 0.3s ease,
+    opacity 0.25s ease;
+}
+.layout-container.th-motion .sidebar .snav.sn-hl-on::after { opacity: 1; }
+.layout-container.th-motion .sidebar .snav.sn-hl-jump::after { transition: opacity 0.25s ease; }
+.layout-container.th-motion.rtl .sidebar .snav::after {
+  background:
+    linear-gradient(var(--c-active, #6ee7b7), var(--c-active, #6ee7b7)) no-repeat 100% 50% / 3px 44%,
+    linear-gradient(270deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.05));
+}
+.layout-container.th-motion.th-ink-dark .sidebar .snav::after {
+  background:
+    linear-gradient(var(--c-active, #6ee7b7), var(--c-active, #6ee7b7)) no-repeat 0 50% / 3px 44%,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.4));
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.08), 0 8px 20px -12px rgba(15, 23, 42, 0.35);
+}
+/* the pill replaces the per-row hover fill while it is showing */
+.layout-container.th-motion .sidebar .snav.sn-hl-on .sn-item:not(.active):hover,
+.layout-container.th-motion .sidebar .snav.sn-hl-on .sn-leaf:not(.active):hover { background: transparent; }
+
+/* ── hover motion: icon jelly, label slide ── */
+.layout-container.th-motion .sidebar .snav .sn-item:hover .sn-ic i { animation: thJelly 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@keyframes thJelly {
+  0%   { transform: scale(1, 1); }
+  30%  { transform: scale(1.25, 0.8); }
+  45%  { transform: scale(0.85, 1.18); }
+  65%  { transform: scale(1.08, 0.94); }
+  100% { transform: scale(1, 1); }
+}
+.layout-container.th-motion .sidebar .snav .sn-item:hover .sn-tx,
+.layout-container.th-motion .sidebar .snav .sn-leaf:hover .sn-tx { transform: translateX(5px); }
+.layout-container.th-motion.rtl .sidebar .snav .sn-item:hover .sn-tx,
+.layout-container.th-motion.rtl .sidebar .snav .sn-leaf:hover .sn-tx { transform: translateX(-5px); }
+
+/* ── submenus: accent guide line that draws down, dots pop in ── */
+.layout-container .sidebar .snav .sn-tree::before {
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--c-active, #6ee7b7), var(--sn-line) 55%);
+}
+.layout-container.th-motion .sidebar .snav .sn-tree::before { transform-origin: top; animation: thGuide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes thGuide { from { transform: scaleY(0); } to { transform: none; } }
+.layout-container.th-motion .sidebar .snav .sn-tree > .sn-leaf::after { animation: thDotIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.6) both; }
+.layout-container.th-motion .sidebar .snav .sn-tree > .sn-leaf.active::after { animation: thDotIn 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.6) both, thDot 2.2s ease-in-out 0.5s infinite; }
+@keyframes thDotIn { from { transform: scale(0); } to { transform: none; } }
+.layout-container .sidebar .snav .sn-leaf.active {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--c-active, #6ee7b7) 22%, transparent), var(--sn-active));
+}
+.layout-container.rtl .sidebar .snav .sn-leaf.active {
+  background: linear-gradient(270deg, color-mix(in srgb, var(--c-active, #6ee7b7) 22%, transparent), var(--sn-active));
+}
+
+/* ── section headings: label tinted with the accent, diamond turns ── */
+.layout-container .sidebar .snav .sn-sec span { color: color-mix(in srgb, var(--sn-ink) 70%, var(--c-active, #6ee7b7)); }
+.layout-container.th-motion .sidebar .snav .sn-sec span::before { animation: thSpin 6s linear infinite; }
+@keyframes thSpin { from { transform: rotate(45deg); } to { transform: rotate(405deg); } }
+
+/* ── profile card: accent ring on the avatar, live status dot ── */
+.layout-container .sidebar .sn-foot .sn-av {
+  box-shadow: 0 0 0 2px var(--c-active, #6ee7b7), 0 0 0 4px color-mix(in srgb, var(--c-active, #6ee7b7) 25%, transparent);
+}
+.layout-container .sidebar .sn-foot a.sn-me { transition: background 0.25s ease, box-shadow 0.25s ease, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.layout-container.th-motion .sidebar .sn-foot a.sn-me:hover { transform: translateY(-2px); }
+.layout-container.th-motion .sidebar .sn-foot .sn-av { animation: thAvRing 3.2s ease-in-out infinite; }
+@keyframes thAvRing {
+  0%, 100% { box-shadow: 0 0 0 2px var(--c-active, #6ee7b7), 0 0 0 4px color-mix(in srgb, var(--c-active, #6ee7b7) 25%, transparent); }
+  50%      { box-shadow: 0 0 0 2px var(--c-active, #6ee7b7), 0 0 0 7px color-mix(in srgb, var(--c-active, #6ee7b7) 0%, transparent); }
+}
+.layout-container.th-motion .sidebar .sn-foot .sn-dot:not(.off) { animation: thLive 1.8s ease-out infinite; }
+@keyframes thLive {
+  0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+  100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); }
+}
+
+/* ── sidebar background: two soft lights drift through the colours ── */
+.layout-container.th-motion.th-flow:not(.glass-theme) .sidebar {
+  background:
+    radial-gradient(130% 55% at 0% 0%, rgba(255, 255, 255, 0.14), transparent 60%),
+    radial-gradient(closest-side, rgba(255, 255, 255, 0.13), transparent),
+    radial-gradient(closest-side, color-mix(in srgb, var(--th-accent, #cc9933) 34%, transparent), transparent),
+    var(--th-flow);
+  background-size: 100% 100%, 90% 38%, 110% 42%, 320% 320%;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+  animation: thDrift 26s ease-in-out infinite alternate;
+}
+@keyframes thDrift {
+  0%   { background-position: 0 0, 0% 18%, 100% 82%, 0% 30%; }
+  50%  { background-position: 0 0, 100% 52%, 0% 100%, 50% 50%; }
+  100% { background-position: 0 0, 20% 92%, 80% 6%, 100% 70%; }
+}
+
+/* motion switched off / reduced motion: no glide pill (static look stays) */
+.layout-container:not(.th-motion) .sidebar .snav::after { display: none; }

@@ -688,3 +688,38 @@
   .modal-footer { padding: 0.75rem 1rem; position: static; }
   .btn-secondary { width: 100%; justify-content: center; }
 }
+
+/* ===== AUTO DARK-THEME OVERRIDES (generated) ===== */
+/* Dark versions of this file's hard-coded light colours, so Dark / Ocean / Royal / Glass reach this screen. */
+:host-context(.dark-theme) .modal-container { background: #1e293b; }
+:host-context(.dark-theme) .modal-header { border-bottom: 1px solid #334155; background: linear-gradient(135deg, #172033, #263447); }
+:host-context(.dark-theme) .modal-title { color: #f1f5f9; }
+:host-context(.dark-theme) .close-btn { color: #94a3b8; }
+:host-context(.dark-theme) .close-btn:hover { background: #263447; }
+:host-context(.dark-theme) .modal-footer { border-top: 1px solid #334155; background: #172033; }
+:host-context(.dark-theme) .loading-container { color: #94a3b8; }
+:host-context(.dark-theme) .loading-spinner { border: 3px solid #334155; }
+:host-context(.dark-theme) .profile-completion { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .completion-label { color: #f1f5f9; }
+:host-context(.dark-theme) .progress-bar { background: #334155; }
+:host-context(.dark-theme) .profile-overview-card { background: rgba(30, 41, 59, 0.8); }
+:host-context(.dark-theme) .profile-name { color: #f1f5f9; }
+:host-context(.dark-theme) .profile-department { color: #94a3b8; }
+:host-context(.dark-theme) .personal-info-section { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .section-title h3 { color: #f1f5f9; }
+:host-context(.dark-theme) .modern-info-card { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .card-content label { color: #94a3b8; }
+:host-context(.dark-theme) .card-content span { color: #f1f5f9; }
+:host-context(.dark-theme) .skills-expertise-section { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .no-skills { color: #94a3b8; }
+:host-context(.dark-theme) .career-summary-section { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .career-summary-card { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .summary-content p { color: #f1f5f9; }
+:host-context(.dark-theme) .summary-placeholder { color: #94a3b8; }
+:host-context(.dark-theme) .btn-secondary { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .btn-secondary:hover { background: #263447; }
+@media (max-width: 480px) {
+  :host-context(.dark-theme) .modal-header { background: linear-gradient(135deg, #172033, #263447); }
+  :host-context(.dark-theme) .modal-footer { background: #172033; }
+}
+/* ===== END AUTO DARK-THEME OVERRIDES ===== */

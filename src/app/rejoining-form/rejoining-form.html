@@ -552,13 +552,26 @@
     </div>
     <div class="rj-emp-list">
       @for (emp of filteredEmployees; track emp.idValue) {
+      <!-- Same rule as the Exit Form's ID No. picker: portal users are greyed out
+           (they file their own form); people with no portal sign-in are tagged. -->
       <div class="rj-emp-option"
         [class.rj-emp-option-active]="rejoiningForm.get('employeeId')?.value === emp.idValue"
-        (mousedown)="selectEmployee(emp)">
+        [class.rj-emp-option-disabled]="isOptionDisabled(emp)"
+        [attr.aria-disabled]="isOptionDisabled(emp) ? 'true' : null"
+        [title]="isOptionDisabled(emp)
+                   ? 'Already uses the portal and can file their own rejoining form'
+                   : (isFirstLoginPending(emp) ? 'Has not signed in to the portal yet — you are filing this form on their behalf' : '')"
+        (mousedown)="selectEmployee(emp, $event)">
         <div class="rj-emp-option-avatar">{{ emp.description.charAt(0).toUpperCase() }}</div>
         <div class="rj-emp-option-info">
-          <span class="rj-emp-option-name">{{ emp.description }}</span>
-          <span class="rj-emp-option-id">{{ emp.idValue }}</span>
+          <span class="rj-emp-option-name">{{ optionNameOf(emp.description) }}</span>
+          <span class="rj-emp-option-id">{{ emp.idValue }}
+            @if (isFirstLoginPending(emp)) {
+            <span class="rj-tag rj-tag-noportal">No portal sign-in access</span>
+            } @else if (isOptionDisabled(emp)) {
+            <span class="rj-tag rj-tag-portal">Already using the portal</span>
+            }
+          </span>
         </div>
         @if (rejoiningForm.get('employeeId')?.value === emp.idValue) {
         <i class="fas fa-check rj-emp-option-check"></i>

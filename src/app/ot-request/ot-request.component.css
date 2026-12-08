@@ -110,3 +110,22 @@ textarea.inp { min-height: 120px; resize: vertical; }
   .day .h, .day .plus { display: none; }
   .legend { gap: 8px; }
 }
+
+/* ── punched OT days not requested yet (old page parity) ── */
+.todo { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.todo-h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--warn); }
+.tday { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px;
+  border: 1px dashed color-mix(in srgb, var(--warn) 45%, var(--line)); border-radius: 16px; background: color-mix(in srgb, var(--warn-bg) 45%, var(--surface)); }
+.tday .dbadge { height: 84px; }
+.tmain { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tmain .fine { overflow-wrap: anywhere; }
+.tmain b.miss { color: var(--bad); }
+@media (max-width: 640px) {
+  .tday { grid-template-columns: 1fr; }
+  .tday .dbadge { height: auto; flex-direction: row; gap: 10px; justify-content: flex-start; padding: 8px 14px; width: fit-content; }
+  .tday .btn { width: 100%; }
+}
+
+/* "Fill from DPR" next to the brief label */
+.brief-lbl { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.brief-lbl .btn.sm { font-size: 12px; padding: 5px 10px; }

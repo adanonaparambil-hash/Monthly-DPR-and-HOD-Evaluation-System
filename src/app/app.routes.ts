@@ -18,6 +18,8 @@ import { Routes } from '@angular/router';
 // it is needed immediately anyway.
 import { layout } from './layout/layout';
 import { AuthGuard } from './guards/auth.guard';
+import { leaveOtPilotGuard } from './guards/leave-ot-pilot';
+import { dprHoursExceptionGuard } from './guards/dpr-hours-exception-access';
 import { PurchaseDashboardGuard } from './guards/purchase-dashboard.guard';
 import { LogAnalyticsGuard } from './guards/log-analytics.guard';
 import { WirReportGuard } from './guards/wir-report.guard';
@@ -77,8 +79,8 @@ export const routes: Routes = [
       { path: 'rejoining-form',      loadComponent: () => import('./rejoining-form/rejoining-form').then(m => m.RejoiningForm) },
       { path: 'leave-approval',      loadComponent: () => import('./leave-approval/leave-approval.component').then(m => m.LeaveApprovalComponent) },
       { path: 'form-requests',       loadComponent: () => import('./leave-approval/leave-approval.component').then(m => m.LeaveApprovalComponent), data: { view: 'myRequests' } },
-      { path: 'leave-inbox',         loadComponent: () => import('./leave-records/leave-records.component').then(m => m.LeaveRecordsComponent), data: { mode: 'inbox' } },
-      { path: 'leave-report',        loadComponent: () => import('./leave-records/leave-records.component').then(m => m.LeaveRecordsComponent), data: { mode: 'report' } },
+      { path: 'leave-inbox',         loadComponent: () => import('./leave-records/leave-records.component').then(m => m.LeaveRecordsComponent), data: { mode: 'inbox' }, canActivate: [leaveOtPilotGuard] },
+      { path: 'leave-report',        loadComponent: () => import('./leave-records/leave-records.component').then(m => m.LeaveRecordsComponent), data: { mode: 'report' }, canActivate: [leaveOtPilotGuard] },
       { path: 'dpr-approval',        loadComponent: () => import('./dpr-approval/dpr-approval.component').then(m => m.DprApprovalComponent) },
       { path: 'chat',                loadComponent: () => import('./chat/chat.component').then(m => m.ChatComponent) },
       { path: 'my-task',             loadComponent: () => import('./my-task/my-task.component').then(m => m.MyTaskComponent) },
@@ -88,14 +90,15 @@ export const routes: Routes = [
       { path: 'notice-management',   loadComponent: () => import('./notice-management/notice-management.component').then(m => m.NoticeManagementComponent) },
       { path: 'hod-master',          loadComponent: () => import('./hod-master/hod-master.component').then(m => m.HodMasterComponent) },
       { path: 'employee-master',     loadComponent: () => import('./employee-master/employee-master.component').then(m => m.EmployeeMasterComponent) },
-      { path: 'leave-application',   loadComponent: () => import('./leave-application/leave-application.component').then(m => m.LeaveApplicationComponent) },
+      { path: 'dpr-hours-exception', loadComponent: () => import('./dpr-hours-exception/dpr-hours-exception.component').then(m => m.DprHoursExceptionComponent), canActivate: [dprHoursExceptionGuard] },
+      { path: 'leave-application',   loadComponent: () => import('./leave-application/leave-application.component').then(m => m.LeaveApplicationComponent), canActivate: [leaveOtPilotGuard] },
       { path: 'employee-directory',  loadComponent: () => import('./employee-directory/employee-directory.component').then(m => m.EmployeeDirectoryComponent) },
       { path: 'menu-management',     loadComponent: () => import('./menu-management/menu-management.component').then(m => m.MenuManagementComponent) },
       { path: 'qaqc-access',         loadComponent: () => import('./qaqc-access/qaqc-access.component').then(m => m.QaqcAccessComponent) },
       { path: 'hod-dash-access',     loadComponent: () => import('./hod-dash-access/hod-dash-access.component').then(m => m.HodDashAccessComponent) },
       { path: 'byod-form',           loadComponent: () => import('./byod-form/byod-form.component').then(m => m.ByodFormComponent) },
-      { path: 'ot-request',          loadComponent: () => import('./ot-request/ot-request.component').then(m => m.OtRequestComponent) },
-      { path: 'ot-approvals',        loadComponent: () => import('./ot-approvals/ot-approvals.component').then(m => m.OtApprovalsComponent) },
+      { path: 'ot-request',          loadComponent: () => import('./ot-request/ot-request.component').then(m => m.OtRequestComponent), canActivate: [leaveOtPilotGuard] },
+      { path: 'ot-approvals',        loadComponent: () => import('./ot-approvals/ot-approvals.component').then(m => m.OtApprovalsComponent), canActivate: [leaveOtPilotGuard] },
       { path: 'wir-reports',         loadComponent: () => import('./wir-report/wir-report.component').then(m => m.WirReportComponent), canActivate: [WirReportGuard] },
       { path: 'mir-reports',         loadComponent: () => import('./mir-report/mir-report.component').then(m => m.MirReportComponent), canActivate: [MirReportGuard] },
       { path: 'qtbt-reports',        loadComponent: () => import('./qtbt-report/qtbt-report.component').then(m => m.QtbtReportComponent), canActivate: [QtbtReportGuard] },

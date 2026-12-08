@@ -15,6 +15,17 @@
     <div class="lvv-top">
       <button type="button" class="lvv-btn ghost" (click)="goBack()"><i class="fas fa-arrow-left"></i> Back</button>
       <div class="lvv-top-r">
+        <!-- applicant: edit while nobody has acted; replace the PDF while pending / approved -->
+        <button type="button" class="lvv-btn soft" *ngIf="canEdit" (click)="editApp()" title="Change this application">
+          <i class="fas fa-pen-to-square"></i> Edit
+        </button>
+        <button type="button" class="lvv-btn ghost" *ngIf="canWithdraw" (click)="withdraw()" [disabled]="withdrawing" title="Withdraw this application">
+          <i class="fas" [ngClass]="withdrawing ? 'fa-spinner fa-spin' : 'fa-ban'"></i> Withdraw
+        </button>
+        <label class="lvv-btn ghost" *ngIf="canUpload" [class.disabled]="uploading" title="Upload a new PDF for this application">
+          <i class="fas" [ngClass]="uploading ? 'fa-spinner fa-spin' : 'fa-file-arrow-up'"></i> {{ l.fileName ? 'Replace document' : 'Add document' }}
+          <input type="file" accept=".pdf,application/pdf" hidden (change)="uploadDoc($event)" [disabled]="uploading">
+        </label>
         <!-- this application only: one leave form, not a list -->
         <button type="button" class="lvv-btn ghost" (click)="printPdf()" [disabled]="!!making" title="Print this leave application">
           <i class="fas" [ngClass]="making === 'print' ? 'fa-spinner fa-spin' : 'fa-print'"></i> Print
@@ -55,14 +66,30 @@
           <div><dt><i class="fas fa-phone"></i>Phone</dt><dd>{{ profile?.phone || l.contactNumber || '—' }}</dd></div>
         </dl>
         <div class="lvv-hero-st">
-          <span class="lvv-status" [class.s-a]="status === 'A'" [class.s-r]="status === 'R'" [class.s-p]="status === 'P'">
-            <i class="fas" [ngClass]="status === 'A' ? 'fa-circle-check' : status === 'R' ? 'fa-circle-xmark' : 'fa-hourglass-half'"></i>{{ statusLabel }}
+          <span class="lvv-status" [class.s-a]="status === 'A'" [class.s-r]="status === 'R'" [class.s-p]="status === 'P'" [class.s-c]="status === 'C'">
+            <i class="fas" [ngClass]="status === 'A' ? 'fa-circle-check' : status === 'R' ? 'fa-circle-xmark' : status === 'C' ? 'fa-ban' : 'fa-hourglass-half'"></i>{{ statusLabel }}
           </span>
           <small *ngIf="status === 'P' && l.currentStage">At {{ l.currentStage }}</small>
           <small *ngIf="status !== 'P'">{{ doneSteps }} of {{ approvals.length }} approval steps answered</small>
         </div>
       </div>
     </section>
+
+    <!-- ═══ approved → copied to Axpert (ADK2026.MANUALLEAVEAPP_LIVE) ═══ -->
+    <div class="lvv-axp" *ngIf="status === 'A'" [ngClass]="l.axpLiveId ? 'ok' : l.axpPushStatus === 'F' ? 'fail' : 'wait'">
+      <i class="fas" [ngClass]="l.axpLiveId ? 'fa-circle-check' : l.axpPushStatus === 'F' ? 'fa-triangle-exclamation' : 'fa-clock'"></i>
+      <div>
+        <b *ngIf="l.axpLiveId">Sent to Axpert</b>
+        <b *ngIf="!l.axpLiveId && l.axpPushStatus === 'F'">Not sent to Axpert</b>
+        <b *ngIf="!l.axpLiveId && l.axpPushStatus !== 'F'">Not in Axpert yet</b>
+        <span *ngIf="l.axpLiveId">Axpert request no. {{ l.axpLiveId }}<ng-container *ngIf="l.axpLeaveCode"> · code {{ l.axpLeaveCode }}</ng-container></span>
+        <span *ngIf="!l.axpLiveId && canRetryAxpert && l.axpPushMsg">{{ l.axpPushMsg }}</span>
+        <span *ngIf="!l.axpLiveId && !canRetryAxpert">HR will take care of it.</span>
+      </div>
+      <button type="button" class="lvv-btn soft" *ngIf="canRetryAxpert && !l.axpLiveId" (click)="retryAxpert()" [disabled]="retrying">
+        <i class="fas" [ngClass]="retrying ? 'fa-spinner fa-spin' : 'fa-rotate-right'"></i> Send again
+      </button>
+    </div>
 
     <div class="lvv-grid">
       <div class="lvv-main">
@@ -84,6 +111,7 @@
               <em>{{ d.weekday }}</em>
             </div>
             <div class="lvv-span" aria-hidden="true">
+              <i class="fas fa-plane lvv-plane"></i>
               <i class="lvv-span-line"></i>
               <span class="lvv-span-pill"><b>{{ l.noOfDays }}</b>{{ l.noOfDays === 1 ? 'day' : 'days' }}</span>
               <i class="lvv-span-line"></i>
@@ -97,6 +125,10 @@
           </div>
           <div class="lvv-ticket-f">
             <span><i class="far fa-paper-plane"></i>Submitted {{ l.createdOn | date:'dd MMM yyyy, hh:mm a' }}</span>
+            <!-- how far through the leave (approved / pending leave that has started) -->
+            <span class="lvv-lprog" *ngIf="leaveProgress !== null && status !== 'R' && status !== 'C'" [title]="leaveProgress + '% of the leave done'">
+              <i class="lvv-lprog-bar"><i [style.width.%]="leaveProgress"></i></i><b>{{ leaveProgress }}%</b>
+            </span>
             <span class="sr-only">{{ l.noOfDays }} {{ l.noOfDays === 1 ? 'day' : 'days' }}, {{ l.fromDate | date:'dd MMM yyyy' }} to {{ l.toDate | date:'dd MMM yyyy' }}</span>
           </div>
         </section>
@@ -140,7 +172,7 @@
             </div>
           </div>
           <div class="lvv-ho-list" *ngIf="handovers.length">
-            <article class="lvv-ho" *ngFor="let h of handovers" [ngClass]="'h-' + (handoverStep(h) ? stepState(handoverStep(h)) : 'none')">
+            <article class="lvv-ho" *ngFor="let h of handovers; let k = index" [style.--i]="k" [ngClass]="'h-' + (handoverStep(h) ? stepState(handoverStep(h)) : 'none')">
               <header>
                 <span class="lvv-ho-av" [style.background]="avatarColor(h.rpersonEmpId)">{{ initials(h.rpersonName || h.rpersonEmpId) }}</span>
                 <div class="lvv-ho-tt">
@@ -197,7 +229,7 @@
             <div><h2>Approval progress</h2><p>Handover persons first, then the HOD</p></div>
           </div>
           <div class="lvv-prog" *ngIf="approvals.length">
-            <div class="lvv-prog-t"><b>{{ doneSteps }} of {{ approvals.length }}</b><span>{{ status === 'A' ? 'All approved' : status === 'R' ? 'Stopped — rejected' : 'steps answered' }}</span></div>
+            <div class="lvv-prog-t"><b>{{ doneSteps }} of {{ approvals.length }}</b><span>{{ status === 'A' ? 'All approved' : status === 'R' ? 'Stopped — rejected' : status === 'C' ? 'Stopped — withdrawn' : 'steps answered' }}</span></div>
             <span class="lvv-prog-bar"><i [style.width.%]="progressPct"></i></span>
           </div>
           <ol>
@@ -205,7 +237,7 @@
               <span class="dot"><i class="fas fa-paper-plane"></i></span>
               <div><small>Submitted</small><b>{{ tc(l.employeeName) }}</b><span class="st">{{ l.createdOn | date:'dd MMM yyyy, hh:mm a' }}</span></div>
             </li>
-            <li *ngFor="let a of approvals" [ngClass]="'s-' + stepState(a)">
+            <li *ngFor="let a of approvals; let k = index" [ngClass]="'s-' + stepState(a)" [style.--i]="k + 1">
               <span class="dot">
                 <i class="fas" [ngClass]="stepState(a) === 'approved' ? 'fa-check' : stepState(a) === 'rejected' ? 'fa-xmark' : a.approverRole === 'HOD' ? 'fa-user-tie' : 'fa-people-arrows'"></i>
               </span>
@@ -216,9 +248,9 @@
                 <q *ngIf="a.remarks">{{ a.remarks }}</q>
               </div>
             </li>
-            <li [ngClass]="status === 'A' ? 's-approved' : status === 'R' ? 's-rejected' : 's-waiting'" class="end">
-              <span class="dot"><i class="fas" [ngClass]="status === 'R' ? 'fa-circle-xmark' : status === 'A' ? 'fa-flag-checkered' : 'fa-flag'"></i></span>
-              <div><small>Result</small><b>{{ status === 'A' ? 'Leave approved' : status === 'R' ? 'Leave rejected' : 'Awaiting decision' }}</b></div>
+            <li [ngClass]="status === 'A' ? 's-approved' : status === 'R' || status === 'C' ? 's-rejected' : 's-waiting'" class="end" [style.--i]="approvals.length + 1">
+              <span class="dot"><i class="fas" [ngClass]="status === 'R' ? 'fa-circle-xmark' : status === 'C' ? 'fa-ban' : status === 'A' ? 'fa-flag-checkered' : 'fa-flag'"></i></span>
+              <div><small>Result</small><b>{{ status === 'A' ? 'Leave approved' : status === 'R' ? 'Leave rejected' : status === 'C' ? 'Withdrawn by the employee' : 'Awaiting decision' }}</b></div>
             </li>
           </ol>
         </section>

@@ -3,10 +3,25 @@
     <!-- ═══ hero ═══ -->
     <section class="hero">
       <div class="deco"></div>
+      <span class="oq-blob b1" aria-hidden="true"></span><span class="oq-blob b2" aria-hidden="true"></span><span class="oq-blob b3" aria-hidden="true"></span>
       <div class="hero-row">
         <div>
+          <span class="eyebrow oa-eyebrow"><i class="fas" [ngClass]="queue === 'hod' ? 'fa-user-tie' : 'fa-clipboard-check'"></i>
+            {{ queue === 'hod' ? 'HOD approvals' : 'Operations review' }}<ng-container *ngIf="dept"> · {{ deptLabel }}</ng-container></span>
           <h1>Staff OT approvals</h1>
           <p>{{ queue === 'hod' ? 'OT requests from your team, to approve or reject.' : 'HOD-approved OT requests, to confirm or reject.' }}</p>
+          <div class="oa-stats" *ngIf="!noAccess">
+            <div class="oa-stat oq-kpi" style="--k:0" [class.hot]="stats.pending">
+              <span class="si"><i class="fas fa-hourglass-half"></i></span><span class="sv"><b>{{ stats.pending }}</b><small>Waiting for you</small></span></div>
+            <div class="oa-stat oq-kpi" style="--k:1">
+              <span class="si"><i class="fas fa-users"></i></span><span class="sv"><b>{{ stats.people }}</b><small>Employees</small></span></div>
+            <div class="oa-stat oq-kpi" style="--k:2">
+              <span class="si"><i class="far fa-clock"></i></span><span class="sv"><b>{{ stats.hours }}</b><small>Hours logged</small></span></div>
+            <div class="oa-stat oq-kpi" style="--k:3">
+              <svg class="oq-ring" viewBox="0 0 44 44" aria-hidden="true"><circle class="tr" cx="22" cy="22" r="18"></circle>
+                <circle class="fg" cx="22" cy="22" r="18" [style.stroke-dashoffset]="113.1 - 113.1 * stats.done / 100"></circle></svg>
+              <span class="sv"><b>{{ stats.done }}%</b><small>Decided</small></span></div>
+          </div>
         </div>
         <div class="hero-actions">
           <div class="monthnav" role="group" aria-label="Month">
@@ -14,6 +29,10 @@
             <span>{{ monthLabel }}</span>
             <button type="button" (click)="shiftMonth(1)" [disabled]="atCurrent" aria-label="Next month"><i class="fas fa-chevron-right"></i></button>
           </div>
+          <button type="button" class="btn glass" *ngIf="roles.ops && queue === 'ops'" (click)="exportMonthReport()" [disabled]="reporting"
+                  title="Every OT request of the month, whatever its status (the old Staff OT Report)">
+            <i class="fas" [ngClass]="reporting ? 'fa-spinner fa-spin' : 'fa-file-excel'"></i> Month report
+          </button>
           <button type="button" class="btn white" (click)="exportCsv()" [disabled]="!list.length"><i class="fas fa-file-arrow-down"></i> Export CSV</button>
         </div>
       </div>
@@ -26,6 +45,11 @@
           <div class="sub">{{ list.length }} of {{ counts.all }} shown{{ queue === 'ops' ? ' · approved by every HOD' : '' }}</div></div>
       </div>
       <div class="tools">
+        <!-- only for people who are both an HOD and an Operations approver (old page: "Show as HOD / Operations") -->
+        <div class="seg" role="group" aria-label="Show as" *ngIf="roles.hod && roles.ops">
+          <button type="button" [class.on]="queue === 'hod'" (click)="setQueue('hod')"><i class="fas fa-user-tie"></i> As HOD</button>
+          <button type="button" [class.on]="queue === 'ops'" (click)="setQueue('ops')"><i class="fas fa-clipboard-check"></i> As Operations</button>
+        </div>
         <div class="seg" role="group" aria-label="Status filter">
           <button type="button" [class.on]="status === 'pending'" (click)="setStatus('pending')">Pending <span class="c">{{ counts.pending }}</span></button>
           <button type="button" [class.on]="status === 'approved'" (click)="setStatus('approved')">{{ queue === 'hod' ? 'Approved' : 'Confirmed' }} <span class="c">{{ counts.approved }}</span></button>
@@ -33,6 +57,41 @@
           <button type="button" [class.on]="status === 'all'" (click)="setStatus('all')">All <span class="c">{{ counts.all }}</span></button>
         </div>
         <label class="field-s"><i class="fas fa-magnifying-glass"></i><input type="search" [(ngModel)]="q" placeholder="Search employee, ID, task or brief" aria-label="Search"></label>
+        <!-- department picker (Operations / HODs with several departments): one button, a searchable panel of departments -->
+        <div class="oa-dp" *ngIf="departments.length > 1" (click)="$event.stopPropagation()">
+          <button type="button" class="oa-dp-btn" [class.on]="!!dept" (click)="toggleDept()" [attr.aria-expanded]="deptOpen" aria-haspopup="dialog">
+            <span class="ic"><i class="fas fa-building"></i></span>
+            <span class="tx"><small>Department</small><b>{{ dept ? deptLabel : 'All departments' }}</b></span>
+            <em>{{ dept ? deptCount : monthTotal }}</em>
+            <i class="fas fa-chevron-down chev" [class.open]="deptOpen"></i>
+          </button>
+          <button type="button" class="oa-dp-clear" *ngIf="dept" (click)="setDept('')" title="Show every department" aria-label="Show every department"><i class="fas fa-xmark"></i></button>
+          <div class="oa-dp-pop" *ngIf="deptOpen" role="dialog" aria-label="Choose a department">
+            <div class="oa-dp-top">
+              <label class="oa-dp-search"><i class="fas fa-magnifying-glass"></i><input type="search" [(ngModel)]="deptQ" placeholder="Find a department" aria-label="Find a department" #dq></label>
+              <span class="fine">{{ departments.length }} departments · {{ monthTotal }} requests</span>
+            </div>
+            <div class="oa-dp-grid">
+              <button type="button" class="oa-dp-item all" [class.on]="!dept" (click)="pickDept('')" *ngIf="!deptQ">
+                <span class="nm"><i class="fas fa-layer-group"></i> All departments</span><span class="ct">{{ monthTotal }}</span>
+              </button>
+              <button type="button" class="oa-dp-item" *ngFor="let d of deptShown; let k = index; trackBy: tKey" [class.on]="dept === d.key" (click)="pickDept(d.key)" [style.--k]="k">
+                <span class="nm" [title]="d.label">{{ d.label }}</span><span class="ct">{{ d.n }}</span>
+                <span class="meta"><i class="bar"><i [style.width.%]="d.n / deptMax * 100"></i></i>
+                  <span class="pend" *ngIf="d.pending">{{ d.pending }} pending</span><span class="done" *ngIf="!d.pending">all decided</span></span>
+              </button>
+              <p class="fine oa-dp-none" *ngIf="!deptShown.length">No department matches “{{ deptQ }}”.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- HOD lock (PKG_OTFORM.OT_HOD_OPEN): decisions on a month close on the 25th of the next month -->
+      <div class="warnline lockline" *ngIf="hodLocked && counts.all">
+        <i class="fas fa-lock"></i> HOD decisions for {{ monthLabel }} closed on {{ hodCloseText }}. The requests can still be viewed.
+      </div>
+      <div class="warnline lockline soon" *ngIf="hodClosesSoon && counts.pending">
+        <i class="fas fa-hourglass-half"></i> Decide these before {{ hodCloseText }} — HOD decisions for {{ monthLabel }} close then.
       </div>
 
       <!-- bulk bar -->
@@ -45,45 +104,75 @@
         </ng-container>
       </div>
 
-      <div class="rows" *ngIf="list.length">
-        <article class="row" *ngFor="let r of list; let i = index" [style.--i]="i" [class.sel]="selected.has(r.id)" tabindex="0" role="button"
-                 (click)="open(r)" (keydown.enter)="open(r)" [attr.aria-label]="'Open ' + r.empName + ', ' + long(r.date)">
-          <div class="row-main">
-            <label class="ck" *ngIf="canAct(r)" (click)="$event.stopPropagation()"><input type="checkbox" [checked]="selected.has(r.id)" (change)="toggleSel(r)" [attr.aria-label]="'Select ' + r.empName"></label>
-            <span class="ck-sp" *ngIf="!canAct(r)"></span>
+      <div class="oq-days" *ngIf="list.length">
+        <section class="oq-day" *ngFor="let g of groups; let gi = index; trackBy: tDate" [style.--g]="gi">
+          <header class="oq-dh">
+            <label class="ck oq-dck" *ngIf="g.pending" (click)="$event.stopPropagation()" title="Select every pending request of this day">
+              <input type="checkbox" [checked]="dayAllSelected(g)" (change)="toggleDay(g)" [attr.aria-label]="'Select every pending request on ' + g.wk + ' ' + g.day + ' ' + g.mon"></label>
+            <span class="oq-cal" [class.sp]="g.special"><small>{{ g.mon }}</small><b>{{ g.day }}</b></span>
+            <div class="oq-dt"><b>{{ g.wk }}</b><small><i class="fas" [ngClass]="g.special ? 'fa-star' : 'fa-mug-hot'"></i> {{ g.special || 'Weekly off' }}</small></div>
+            <span class="oq-line" aria-hidden="true"></span>
+            <span class="oq-pill" title="Requests"><i class="fas fa-user-group"></i> {{ g.rows.length }}</span>
+            <span class="oq-pill" title="Hours logged"><i class="far fa-clock"></i> {{ hhmm(g.mins) }}</span>
+            <span class="oq-pill warn" *ngIf="g.pending"><i class="oq-dot"></i> {{ g.pending }} pending</span>
+          </header>
 
-            <div class="who">
-              <span class="av" [style.--h]="hueOf(r.empId)">{{ ini(r.empName) }}</span>
-              <div><b>{{ r.empName }}</b><small>{{ r.empId }} · {{ r.dept }}<ng-container *ngIf="queue === 'ops'"> · HOD {{ r.hodName }}</ng-container></small></div>
-            </div>
+          <div class="oq-cards">
+            <article class="oq-card" *ngFor="let r of g.rows; let k = index; trackBy: tId" [style.--i]="gi + k" [class.sel]="selected.has(r.id)" [ngClass]="'st-' + stateIn(queue, r)"
+                     tabindex="0" role="button" (click)="open(r)" (keydown.enter)="open(r)" [attr.aria-label]="'Open ' + r.empName + ', ' + long(r.date)">
+              <div class="oq-main">
+                <label class="ck" *ngIf="canAct(r)" (click)="$event.stopPropagation()"><input type="checkbox" [checked]="selected.has(r.id)" (change)="toggleSel(r)" [attr.aria-label]="'Select ' + r.empName"></label>
+                <span class="ck-sp" *ngIf="!canAct(r)"></span>
 
-            <div class="when"><b>{{ short(r.date) }}</b><small>{{ r.special ? 'Special day' : 'Weekly off' }}</small></div>
+                <div class="oq-who">
+                  <span class="av oq-av" [style.--h]="hueOf(r.empId)">{{ ini(r.empName) }}</span>
+                  <div class="oq-id">
+                    <b>{{ r.empName }}</b>
+                    <small>{{ r.empId }} · {{ r.dept }}<ng-container *ngIf="queue === 'ops'"> · HOD {{ r.hodName }}</ng-container></small>
+                    <div class="oq-chips">
+                      <span class="chip" [ngClass]="stageClass(r)">{{ stageLabel(r) }}</span>
+                      <span class="chip" [ngClass]="allowClass(r.punches)">{{ allowLabel(r.punches) }}</span>
+                      <span class="chip none" *ngIf="r.oldRef" title="Copied from the old portal">Old portal</span>
+                    </div>
+                  </div>
+                </div>
 
-            <div class="pb">
-              <ng-container *ngTemplateOutlet="punchBar; context: { $implicit: r.punches, mini: true }"></ng-container>
-              <small>{{ r.punches.length }} punches · {{ work(r.punches) }} · DPR <b [class.miss]="!dpr(r)">{{ dpr(r) ? hm(dpr(r)) : 'missing' }}</b></small>
-            </div>
+                <div class="oq-tl">
+                  <ng-container *ngTemplateOutlet="punchBar; context: { $implicit: r.punches, mini: true }"></ng-container>
+                  <div class="oq-ticks" aria-hidden="true"><span *ngFor="let t of ticks" [style.left.%]="tickPos(t)">{{ t.slice(0, 2) }}</span></div>
+                  <small class="oq-cap"><span><i class="fas fa-fingerprint"></i> {{ r.punches.length }} punches · {{ work(r.punches) }} on site</span>
+                    <span><i class="fas fa-list-check"></i> DPR <b [class.miss]="!dpr(r)">{{ dpr(r) ? hm(dpr(r)) : 'missing' }}</b></span></small>
+                </div>
 
-            <div class="tags">
-              <span class="chip" [ngClass]="allowClass(r.punches)">{{ allowLabel(r.punches) }}</span>
-              <span class="chip" [ngClass]="stageClass(r)">{{ stageLabel(r) }}</span>
-            </div>
+                <div class="oq-hrs" [class.flag]="over(r)" [title]="over(r) ? 'Logged more than the time between punches' : 'Hours the employee logged'">
+                  <b>{{ hhmm(r.worked) }}</b><small><i class="fas fa-triangle-exclamation" *ngIf="over(r)"></i> {{ over(r) ? 'Check hours' : 'Logged' }}</small>
+                </div>
 
-            <div class="hrs"><b [class.flag]="over(r)" [title]="over(r) ? 'Logged more than the time between punches' : ''">{{ hhmm(r.worked) }}</b><small>Logged</small></div>
-
-            <div class="acts">
-              <ng-container *ngIf="canAct(r)">
-                <button type="button" class="btn sm danger" (click)="decide([r], false, $event)" title="Reject"><i class="fas fa-xmark"></i><span>Reject</span></button>
-                <button type="button" class="btn sm primary" (click)="decide([r], true, $event)" title="Approve"><i class="fas fa-check"></i><span>{{ queue === 'hod' ? 'Approve' : 'Confirm' }}</span></button>
-              </ng-container>
-              <button type="button" class="btn sm" *ngIf="canRevert(r)" (click)="revert(r, $event)"><i class="fas fa-rotate-left"></i><span>Revert</span></button>
-            </div>
+                <div class="oq-acts">
+                  <ng-container *ngIf="canAct(r)">
+                    <button type="button" class="oq-ib bad" (click)="decide([r], false, $event)" title="Reject" aria-label="Reject"><i class="fas fa-xmark"></i></button>
+                    <button type="button" class="oq-ib go" (click)="decide([r], true, $event)" [title]="queue === 'hod' ? 'Approve' : 'Confirm'">
+                      <i class="fas fa-check"></i><span>{{ queue === 'hod' ? 'Approve' : 'Confirm' }}</span></button>
+                  </ng-container>
+                  <button type="button" class="oq-ib" *ngIf="canRevert(r)" (click)="revert(r, $event)" title="Revert to pending"><i class="fas fa-rotate-left"></i><span>Revert</span></button>
+                  <span class="oq-open" aria-hidden="true"><i class="fas fa-chevron-right"></i></span>
+                </div>
+              </div>
+              <p class="oq-brief" *ngIf="r.task || r.brief"><span class="oq-task" *ngIf="r.task">{{ r.task }}</span><span class="oq-txt">{{ r.brief }}</span></p>
+            </article>
           </div>
-          <p class="brief"><i class="fas fa-quote-left"></i><span><b *ngIf="r.task">{{ r.task }} — </b>{{ r.brief }}</span></p>
-        </article>
+        </section>
       </div>
 
-      <div class="empty" *ngIf="!list.length">
+      <div class="empty" *ngIf="noAccess">
+        <div class="ill"><i class="fas fa-lock"></i></div>
+        <b>No OT approvals for your account</b>
+        <div>You are not set up as an HOD or an Operations approver for staff OT.</div>
+      </div>
+      <div class="oq-skel" *ngIf="!noAccess && loading && !list.length" aria-busy="true" aria-label="Loading requests">
+        <div class="oq-sk" *ngFor="let s of [0, 1, 2, 3]" [style.--i]="s"><i class="a"></i><i class="l1"></i><i class="l2"></i><i class="bar"></i><i class="n"></i></div>
+      </div>
+      <div class="empty" *ngIf="!noAccess && !loading && !list.length">
         <div class="ill"><i class="fas fa-mug-hot"></i></div>
         <b>{{ q ? 'Nothing matches your search' : (status === 'pending' ? 'All caught up' : 'Nothing here') }}</b>
         <div>{{ q ? 'Try another name or ID.' : (status === 'pending' ? 'No OT requests are waiting for you in ' + monthLabel + '.' : 'No requests with this status in ' + monthLabel + '.') }}</div>
@@ -96,64 +185,110 @@
 <ng-template #punchBar let-p let-mini="mini">
   <div class="tl" [class.mini]="mini" aria-label="Punch timeline">
     <i class="gridl" *ngFor="let g of grid" [style.left.%]="g"></i>
-    <i class="seg-b" *ngFor="let s of barOf(p).segs" [style.left.%]="s.l" [style.width.%]="s.w" [title]="s.t"></i>
-    <i class="pt" *ngFor="let s of barOf(p).pts" [style.left.%]="s.l" [title]="s.t"></i>
+    <i class="seg-b" *ngFor="let s of barOf(p).segs; trackBy: tIdx" [style.left.%]="s.l" [style.width.%]="s.w" [title]="s.t"></i>
+    <i class="pt" *ngFor="let s of barOf(p).pts; trackBy: tIdx" [style.left.%]="s.l" [title]="s.t"></i>
   </div>
   <div class="ticks" *ngIf="!mini"><span *ngFor="let t of ticks">{{ t }}</span></div>
 </ng-template>
 
-<!-- ═══ detail sheet ═══ -->
+<!-- ═══ detail sheet (modern, 2026-11-23) ═══ -->
 <ng-container *ngIf="detail as r">
   <div class="ov" (click)="close()"></div>
-  <aside class="sheet ox" role="dialog" aria-modal="true" aria-labelledby="oaT">
-    <div class="sh">
-      <div class="who"><span class="av" [style.--h]="hueOf(r.empId)">{{ ini(r.empName) }}</span>
-        <div><h3 id="oaT">{{ r.empName }}</h3><small>{{ r.empId }} · {{ r.dept }} · {{ long(r.date) }}</small></div></div>
-      <button type="button" class="x" (click)="close()" aria-label="Close"><i class="fas fa-xmark"></i></button>
-    </div>
-    <div class="sb">
-      <div class="chips" style="margin-bottom:16px">
+  <aside class="sheet ox ad" role="dialog" aria-modal="true" aria-labelledby="oaT">
+    <!-- header: who, which day, how long, where it stands -->
+    <div class="ad-head">
+      <span class="ad-orb" aria-hidden="true"><i></i><i></i></span>
+      <div class="ad-top">
+        <span class="ad-av" [style.--h]="hueOf(r.empId)">{{ ini(r.empName) }}</span>
+        <div class="ad-tt">
+          <h3 id="oaT">{{ r.empName }}</h3>
+          <small>{{ r.empId }}<ng-container *ngIf="r.dept"> · {{ r.dept }}</ng-container></small>
+        </div>
+        <button type="button" class="ad-x" (click)="close()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+      </div>
+      <div class="ad-facts">
+        <div><i class="far fa-calendar"></i><span><small>Day</small><b>{{ long(r.date) }}</b></span></div>
+        <div><i class="far fa-clock"></i><span><small>Logged</small><b [class.flag]="over(r)">{{ hhmm(r.worked) }}</b></span></div>
+        <div><i class="fas fa-location-dot"></i><span><small>Site</small><b>{{ r.site || '—' }}</b></span></div>
+      </div>
+      <div class="ad-chips">
         <span class="chip" [ngClass]="stageClass(r)">{{ stageLabel(r) }}</span>
         <span class="chip" [ngClass]="allowClass(r.punches)">{{ allowLabel(r.punches) }}</span>
         <span class="chip info" *ngIf="r.special">{{ r.special }}</span>
+        <span class="chip none" *ngIf="r.oldRef" title="Copied from the old portal (request {{ r.oldRef }})">Old portal</span>
       </div>
+    </div>
 
-      <div class="box2">
-        <div class="ph" style="margin-bottom:10px"><div><b>Punch timeline</b><div class="fine">{{ r.punches.length }} punches · {{ work(r.punches) }} between punches · {{ r.site }}</div></div>
-          <div class="hrs"><b [class.flag]="over(r)">{{ hhmm(r.worked) }}</b><small>Logged</small></div></div>
+    <div class="sb ad-body">
+      <!-- punches -->
+      <section class="ad-card" style="--d:0">
+        <header class="ad-ch"><span class="ic"><i class="fas fa-fingerprint"></i></span>
+          <div><b>Punches</b><small>{{ r.punches.length }} {{ r.punches.length === 1 ? 'punch' : 'punches' }} · {{ work(r.punches) }} between first and last</small></div></header>
         <ng-container *ngTemplateOutlet="punchBar; context: { $implicit: r.punches, mini: false }"></ng-container>
-        <div class="two-col">
-          <div class="plist"><div class="punch" *ngFor="let p of r.punches; let k = index" [class.out]="k % 2"><i></i><b>{{ p }}</b><span class="fine">{{ k % 2 ? 'Out' : 'In' }}</span></div></div>
-          <ul class="checks"><li *ngFor="let c of checksOf(r)" [class.yes]="c.ok" [class.no]="!c.ok"><i class="fas" [ngClass]="c.ok ? 'fa-circle-check' : 'fa-circle-xmark'"></i>{{ c.text }}</li></ul>
+        <div class="ad-two">
+          <div class="ad-plist">
+            <div class="ad-punch" *ngFor="let p of r.punches; let k = index" [class.out]="k % 2"><i></i><b>{{ p }}</b><span>{{ k % 2 ? 'Out' : 'In' }}</span></div>
+            <p class="fine" *ngIf="!r.punches.length">No punches found.</p>
+          </div>
+          <ul class="ad-checks"><li *ngFor="let c of checksOf(r); trackBy: tIdx" [class.yes]="c.ok" [class.no]="!c.ok"><i class="fas" [ngClass]="c.ok ? 'fa-circle-check' : 'fa-circle-xmark'"></i><span>{{ c.text }}</span></li></ul>
         </div>
         <div class="warnline" *ngIf="over(r)"><i class="fas fa-triangle-exclamation"></i> Logged hours are more than the time between first and last punch.</div>
-      </div>
+      </section>
 
-      <h4 class="sec">DPR for the day</h4>
-      <ul class="dpr" *ngIf="r.tasks.length; else noDpr">
-        <li *ngFor="let t of r.tasks; let k = index"><em>{{ k + 1 }}</em><div><b>{{ t.name }}</b><span>{{ t.remark }}</span></div><small>{{ hm(t.mins) }}</small></li>
-      </ul>
-      <ng-template #noDpr><p class="fine">No DPR logged on this day — the policy makes it mandatory.</p></ng-template>
+      <!-- DPR -->
+      <section class="ad-card" style="--d:1">
+        <header class="ad-ch"><span class="ic"><i class="fas fa-list-check"></i></span>
+          <div><b>DPR for the day</b><small>{{ r.tasks.length ? hm(dpr(r)) + ' logged in ' + r.tasks.length + (r.tasks.length === 1 ? ' activity' : ' activities') : 'Nothing logged' }}</small></div>
+          <button type="button" class="ad-copy" *ngIf="r.tasks.length" (click)="copyDpr(r)" title="Copy the DPR as text"><i class="far fa-copy"></i> Copy</button></header>
+        <ol class="ad-dpr" *ngIf="r.tasks.length; else noDpr">
+          <li *ngFor="let t of r.tasks; let k = index"><em>{{ k + 1 }}</em><div><b>{{ t.name }}</b><span *ngIf="t.remark">{{ t.remark }}</span></div><small>{{ hm(t.mins) }}</small></li>
+        </ol>
+        <ng-template #noDpr><p class="ad-empty"><i class="fas fa-triangle-exclamation"></i> No DPR logged on this day — the policy makes it mandatory.</p></ng-template>
+      </section>
 
-      <h4 class="sec">Approval progress</h4>
-      <div class="vsteps">
-        <div class="vs" *ngFor="let s of vsteps(r); let k = index" [ngClass]="s.cls"><i>{{ s.cls === 'done' ? '✓' : s.cls === 'bad' ? '✕' : k + 1 }}</i><div><b>{{ s.label }}</b><span>{{ s.sub }}</span></div></div>
-      </div>
+      <!-- what the employee wrote + remarks -->
+      <section class="ad-card" style="--d:2">
+        <header class="ad-ch"><span class="ic"><i class="fas fa-pen-nib"></i></span><div><b>Request details</b><small>What the employee wrote, and the remarks so far</small></div></header>
+        <blockquote class="ad-brief" *ngIf="r.brief">{{ r.brief }}</blockquote>
+        <dl class="ad-kv">
+          <div *ngIf="r.task"><dt>Task</dt><dd>{{ r.task }}</dd></div>
+          <div><dt>HOD</dt><dd>{{ r.hodName || '—' }}</dd></div>
+          <div><dt>HOD remark</dt><dd [class.muted]="!r.hodRemark">{{ r.hodRemark || '—' }}</dd></div>
+          <div><dt>Operations</dt><dd [class.muted]="!r.opsRemark">{{ r.opsRemark || '—' }}</dd></div>
+        </dl>
+      </section>
 
-      <dl class="kv">
-        <dt>Task</dt><dd>{{ r.task || '—' }}</dd>
-        <dt>Brief</dt><dd>{{ r.brief }}</dd>
-        <dt>HOD</dt><dd>{{ r.hodName }}</dd>
-        <dt>HOD remark</dt><dd>{{ r.hodRemark || '—' }}</dd>
-        <dt>Operations</dt><dd>{{ r.opsRemark || '—' }}</dd>
-      </dl>
+      <!-- approval progress -->
+      <section class="ad-card" style="--d:3">
+        <header class="ad-ch"><span class="ic"><i class="fas fa-route"></i></span><div><b>Approval progress</b><small>HOD first, then Operations</small></div></header>
+        <div class="ad-steps">
+          <div class="ad-step" *ngFor="let s of vsteps(r); let k = index; trackBy: tIdx" [ngClass]="s.cls" [style.--k]="k">
+            <i>{{ s.cls === 'done' ? '✓' : s.cls === 'bad' ? '✕' : k + 1 }}</i><div><b>{{ s.label }}</b><span>{{ s.sub }}</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- history -->
+      <section class="ad-card" style="--d:4">
+        <header class="ad-ch"><span class="ic"><i class="fas fa-clock-rotate-left"></i></span><div><b>History</b><small>Every action on this request</small></div></header>
+        <p class="fine" *ngIf="historyState === 'loading'"><i class="fas fa-spinner fa-spin"></i> Loading…</p>
+        <p class="fine" *ngIf="historyState === 'error'">The history could not be loaded.</p>
+        <ol class="olog" *ngIf="historyState === 'idle' && history.length">
+          <li *ngFor="let h of history" [ngClass]="logCls(h.action)">
+            <i></i>
+            <div><b>{{ logLabel(h.action) }}</b><span>{{ h.who }}<ng-container *ngIf="h.on"> · {{ stamp(h.on) }}</ng-container></span>
+              <q *ngIf="h.note">{{ h.note }}</q></div>
+          </li>
+        </ol>
+      </section>
     </div>
-    <div class="sf" *ngIf="canAct(r) || canRevert(r)">
+
+    <div class="sf ad-foot" *ngIf="canAct(r) || canRevert(r)">
       <button type="button" class="btn" *ngIf="canRevert(r)" (click)="revert(r)"><i class="fas fa-rotate-left"></i> Revert</button>
       <span class="grow"></span>
       <ng-container *ngIf="canAct(r)">
         <button type="button" class="btn danger" (click)="decide([r], false)"><i class="fas fa-xmark"></i> Reject</button>
-        <button type="button" class="btn primary" (click)="decide([r], true)"><i class="fas fa-check"></i> {{ queue === 'hod' ? 'Approve' : 'Confirm' }}</button>
+        <button type="button" class="btn primary ad-go" (click)="decide([r], true)"><i class="fas fa-check"></i> {{ queue === 'hod' ? 'Approve' : 'Confirm' }}</button>
       </ng-container>
     </div>
   </aside>

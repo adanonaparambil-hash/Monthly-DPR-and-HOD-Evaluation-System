@@ -198,3 +198,29 @@
 .aia-bubble .air-table td:first-child,
 .aia-bubble .air-table td.air-wrap { white-space: normal; min-width: 110px; }
 .aia-bubble .air-table tbody tr:nth-child(even) td { background: #f8fafc; }
+
+/* ===== AUTO DARK-THEME OVERRIDES (generated) ===== */
+/* Dark versions of this file's hard-coded light colours, so Dark / Ocean / Royal / Glass reach this screen. */
+:host-context(.dark-theme) .aia-panel { background: #1e293b; border: 1px solid #334155; }
+:host-context(.dark-theme) .aia-messages { background: #172033; }
+:host-context(.dark-theme) .aia-messages::-webkit-scrollbar-thumb { background: #475569; }
+:host-context(.dark-theme) .aia-bubble .air-tablewrap::-webkit-scrollbar-track { background: #263447; }
+:host-context(.dark-theme) .aia-bubble .air-tablewrap::-webkit-scrollbar-thumb { background: #475569; }
+:host-context(.dark-theme) .aia-welcome { color: #94a3b8; }
+:host-context(.dark-theme) .aia-chip { background: #1e293b; }
+:host-context(.dark-theme) .aia-bubble { background: #1e293b; color: #f1f5f9; border: 1px solid #334155; }
+:host-context(.dark-theme) .aia-export { border: 1px solid #334155; background: #1e293b; }
+:host-context(.dark-theme) .aia-input-row { background: #1e293b; border-top: 1px solid #334155; }
+:host-context(.dark-theme) .aia-input { border: 1px solid #334155; }
+:host-context(.dark-theme) .aia-bubble h1,
+:host-context(.dark-theme) .aia-bubble h2,
+:host-context(.dark-theme) .aia-bubble h3,
+:host-context(.dark-theme) .aia-bubble h4 { color: #f1f5f9; border-bottom: 2px solid #334155; }
+:host-context(.dark-theme) .aia-bubble strong { color: #f1f5f9; }
+:host-context(.dark-theme) .aia-bubble code { background: #263447; }
+:host-context(.dark-theme) .aia-bubble .air-hr { border-top: 1px solid #334155; }
+:host-context(.dark-theme) .aia-bubble .air-tablewrap { border: 1px solid #334155; }
+:host-context(.dark-theme) .aia-bubble .air-table td { border-right: 1px solid #334155; color: #cbd5e1; }
+:host-context(.dark-theme) .aia-bubble .air-table td:first-child { color: #f1f5f9; }
+:host-context(.dark-theme) .aia-bubble .air-table tbody tr:nth-child(even) td { background: #172033; }
+/* ===== END AUTO DARK-THEME OVERRIDES ===== */

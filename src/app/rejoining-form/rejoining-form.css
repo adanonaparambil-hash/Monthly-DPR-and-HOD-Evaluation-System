@@ -1694,3 +1694,30 @@
   border-color: #334155 !important;
   color: #94a3b8 !important;
 }
+
+/* ── Employee picker: Exit Form rule (2026-12-08) ─────────────────────────
+   Portal users are greyed out and cannot be picked (they file their own form);
+   people who never signed in are tagged and stay selectable. */
+.rj-emp-option.rj-emp-option-disabled { cursor: not-allowed; opacity: .6; }
+.rj-emp-option.rj-emp-option-disabled:hover { background: transparent; }
+.rj-emp-option.rj-emp-option-disabled .rj-emp-option-avatar { background: #cbd5e1; }
+.rj-emp-option.rj-emp-option-disabled .rj-emp-option-name { color: rgba(15, 23, 42, .62); }
+.rj-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.rj-tag-noportal { color: #b45309; background: #fff4e2; border: 1px solid #fcd9a6; }
+.rj-tag-portal   { color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; }
+:host-context(.dark-theme) .rj-emp-option.rj-emp-option-disabled .rj-emp-option-name { color: #64748b; }
+:host-context(.dark-theme) .rj-emp-option.rj-emp-option-disabled .rj-emp-option-avatar { background: #334155; }
+:host-context(.dark-theme) .rj-emp-option.rj-emp-option-disabled:hover { background: transparent; }
+:host-context(.dark-theme) .rj-tag-noportal { color: #fbbf24; background: rgba(251, 191, 36, .12); border-color: rgba(251, 191, 36, .35); }
+:host-context(.dark-theme) .rj-tag-portal   { color: #94a3b8; background: rgba(148, 163, 184, .12); border-color: #334155; }

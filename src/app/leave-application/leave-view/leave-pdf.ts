@@ -13,7 +13,8 @@
 
 export interface LeavePdfModel {
   leaveNo: string;
-  status: 'A' | 'R' | 'P';
+  /** C = cancelled (old portal / Axpert records only) */
+  status: 'A' | 'R' | 'P' | 'C';
   statusLabel: string;
   generatedBy: string;
   applicant: {
@@ -37,10 +38,11 @@ const MUTED: RGB = [100, 116, 139];
 const LINE: RGB = [226, 232, 240];
 const SOFT: RGB = [248, 250, 252];
 
-const STATUS_COLOUR: Record<'A' | 'R' | 'P', RGB> = {
+const STATUS_COLOUR: Record<'A' | 'R' | 'P' | 'C', RGB> = {
   A: [22, 163, 74],
   R: [220, 38, 38],
-  P: [217, 119, 6]
+  P: [217, 119, 6],
+  C: [100, 116, 139]
 };
 
 async function logoDataUrl(): Promise<string> {
@@ -185,7 +187,8 @@ export async function buildLeavePdf(m: LeavePdfModel): Promise<import('jspdf').j
       if (d.section === 'body' && d.column.index === 2 && typeof d.cell.raw === 'string') {
         const s = d.cell.raw.toLowerCase();
         d.cell.styles.fontStyle = 'bold';
-        d.cell.styles.textColor = s.startsWith('approved') ? STATUS_COLOUR.A : s.startsWith('rejected') ? STATUS_COLOUR.R : STATUS_COLOUR.P;
+        d.cell.styles.textColor = s.startsWith('approved') ? STATUS_COLOUR.A : s.startsWith('rejected') ? STATUS_COLOUR.R
+          : s.startsWith('no handover') || s.startsWith('cancel') ? STATUS_COLOUR.C : STATUS_COLOUR.P;
       }
     }
   });

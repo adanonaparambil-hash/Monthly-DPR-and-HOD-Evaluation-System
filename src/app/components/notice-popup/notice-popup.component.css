@@ -616,3 +616,15 @@
 @media (max-width: 480px) {
   .gift-box { zoom: 0.72; }
 }
+
+/* ===== AUTO DARK-THEME OVERRIDES (generated) ===== */
+/* Dark versions of this file's hard-coded light colours, so Dark / Ocean / Royal / Glass reach this screen. */
+:host-context(.dark-theme) .notice-card { background: #1e293b; }
+:host-context(.dark-theme) .notice-title { color: #f1f5f9; }
+:host-context(.dark-theme) .notice-content { color: #f1f5f9; }
+:host-context(.dark-theme) .meta-item { color: #94a3b8; background: #172033; border: 1px solid #334155; }
+:host-context(.dark-theme) .dot { background: #334155; }
+:host-context(.dark-theme) .notice-footer { border-top: 1px solid #334155; }
+:host-context(.dark-theme) .btn-dismiss { background: #172033; border: 1px solid #334155; color: #94a3b8; }
+:host-context(.dark-theme) .btn-dismiss:hover { background: #263447; color: #cbd5e1; }
+/* ===== END AUTO DARK-THEME OVERRIDES ===== */

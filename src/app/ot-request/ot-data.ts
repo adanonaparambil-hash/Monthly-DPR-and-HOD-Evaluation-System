@@ -1,11 +1,10 @@
 /* ════════════════════════════════════════════════════════════════════════
-   OT Request — shared model, Holiday Allowance Policy rules and SAMPLE data.
-   Used by the submission page (ot-request) and the approval page
-   (ot-approvals). UI ONLY: when the API exists, an OtService replaces
-   buildSample() and the pages keep the same OtRequest shape.
+   OT Request — shared model, Holiday Allowance Policy rules and the converters
+   from the api/OtRequest rows (mapMyDays / mapQueue / mapHods).
+   Used by the submission page (ot-request) and the approval page (ot-approvals).
    ════════════════════════════════════════════════════════════════════════ */
 
-export interface OtTask { name: string; remark: string; mins: number; }
+export interface OtTask { name: string; remark: string; mins: number; /** remarks typed on the DPR logs */ note?: string; }
 
 export type HodState = 'PENDING' | 'APPROVED' | 'REJECTED';
 /** WAITING = not with Operations yet (HOD has not approved) */
@@ -21,6 +20,8 @@ export interface OtDay {
   punches: string[];     // 'HH:MM:SS', chronological
   site: string;
   tasks: OtTask[];
+  /** from the database: the day is open for a (new) request */
+  canRequest?: boolean;
 }
 
 export interface OtRequest {
@@ -43,17 +44,15 @@ export interface OtRequest {
   ops: OpsState;
   opsRemark: string;
   requestedOn: string;   // ISO
+  /** from the database — what the signed-in person may do with this request */
+  canCancel?: boolean;
+  canAct?: boolean;
+  canRevert?: boolean;
+  /** copied from the old portal (its RIDU) */
+  oldRef?: number | null;
 }
 
-export interface Hod { id: string; name: string; }
-
-export const HODS: Hod[] = [
-  { id: 'ITS41', name: 'Vinod Pillai' },
-  { id: 'ADS3691', name: 'Sreekanth Sheela' },
-  { id: 'ADS3960', name: 'Rahul Menon' },
-  { id: 'ADS4129', name: 'Ahmed Al Balushi' },
-  { id: 'IES82', name: 'Fatma Al Kindi' }
-];
+export interface Hod { id: string; name: string; isDefault: boolean; /** departments they head (or 'OT approver') */ depts: string; }
 
 // ── policy ──────────────────────────────────────────────────────────────────
 
@@ -167,19 +166,6 @@ export function monthOpen(y: number, m: number, today = new Date()): boolean {
   return k === cur || (k === cur - 1 && today.getDate() < 9);
 }
 
-/** Saturdays up to today, plus one special working day (STAFF_OT_REQUEST_SPL_DATES). */
-export function eligibleDates(y: number, m: number, today = new Date()): { iso: string; special: string }[] {
-  const out: { iso: string; special: string }[] = [];
-  const last = new Date(y, m + 1, 0).getDate();
-  for (let i = 1; i <= last; i++) {
-    const d = new Date(y, m, i);
-    if (d > today) { break; }
-    if (d.getDay() === 6) { out.push({ iso: isoOf(d), special: '' }); }
-    else if (i === 7) { out.push({ iso: isoOf(d), special: 'Special working day — client inspection' }); }
-  }
-  return out;
-}
-
 export function csvDownload(name: string, head: string[], rows: (string | number)[][]): void {
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const body = '﻿' + [head.map(q).join(','), ...rows.map(r => r.map(q).join(','))].join('\n');
@@ -188,99 +174,117 @@ export function csvDownload(name: string, head: string[], rows: (string | number
   setTimeout(() => URL.revokeObjectURL(a.href), 500);
 }
 
-// ── SAMPLE data (fictitious) ────────────────────────────────────────────────
+// ── API → screen shape ──────────────────────────────────────────────────────
+// The database returns flat rows (days / requests, punches, tasks as separate
+// lists, status letters). These turn them into the OtDay / OtRequest the two
+// screens already draw.
 
-const PUNCHES: { p: string[]; site: string }[] = [
-  { p: ['08:03:11', '12:53:06', '14:03:04', '18:07:10'], site: 'OFFICE-ADK' },
-  { p: ['09:13:45', '13:22:31'], site: 'OFFICE-ADK' },
-  { p: ['08:04:13', '12:56:37', '14:01:58', '18:27:46'], site: 'P-118 Sohar' },
-  { p: ['07:58:35', '12:58:34'], site: 'OFFICE-ADK' },
-  { p: ['08:04:35', '12:56:31', '14:05:27', '18:12:55'], site: 'P-221 Duqm' },
-  { p: ['10:05:20', '13:20:02'], site: 'OFFICE-ADK' }          // under 4 h → not eligible
-];
-const TASKS: OtTask[][] = [
-  [{ name: 'Exit form procedure changes', remark: 'Approval flow for Omani staff added and tested', mins: 230 },
-   { name: 'Portal API fixes', remark: 'Resolved timeouts on the leave endpoints', mins: 190 }],
-  [{ name: 'Website content update', remark: 'New property and director details published', mins: 225 }],
-  [{ name: 'Visa renewal report', remark: 'DPR-based report for HR', mins: 260 },
-   { name: 'Support tickets', remark: 'Closed 6 AdrakLive tickets', mins: 180 }],
-  [{ name: 'Data checks', remark: 'Verified exit form records against HR master', mins: 280 }],
-  [{ name: 'Release and testing', remark: 'AdrakLive updates tested and closed', mins: 470 }],
-  []                                                             // DPR missing
-];
-const BRIEFS = [
-  'Exit form procedure changes completed, the portal API issues were resolved and the website UI changes were finished.',
-  'New property and director details added to the website; HSE section changes and exit form flow checks completed.',
-  'Visa renewal report generated from DPR, website photos refreshed and the Omani approval workflow added to the exit form.',
-  'Exit form module work and data checks to make sure the records are correct before month-end.',
-  'AdrakLive updates completed, tested and closed with the users who reported them.'
-];
+interface ApiPunch { workDate?: string | null; requestId?: number | null; seqNo: number; punchTime?: string | null; }
+interface ApiTask { workDate?: string | null; requestId?: number | null; seqNo: number; taskName?: string | null; taskRemark?: string | null; minutes: number; taskNote?: string | null; }
 
-let nextId = 1;
-function req(p: Partial<OtRequest> & { date: string; empId: string; empName: string }): OtRequest {
-  return { id: nextId++, dept: 'IT', special: '', punches: [], site: '', tasks: [], task: '', worked: 0, brief: '', hodId: HODS[0].id, hodName: HODS[0].name,
-    hod: 'PENDING', hodRemark: '', ops: 'WAITING', opsRemark: '', requestedOn: '', ...p };
+const dayIso = (v?: string | null): string => (v ?? '').slice(0, 10);
+const hodState = (s?: string | null): HodState => s === 'A' ? 'APPROVED' : s === 'R' ? 'REJECTED' : 'PENDING';
+const opsState = (s?: string | null): OpsState => s === 'A' ? 'APPROVED' : s === 'R' ? 'REJECTED' : s === 'P' ? 'PENDING' : 'WAITING';
+
+function punchesWhere(list: ApiPunch[], match: (p: ApiPunch) => boolean): string[] {
+  return list.filter(match).sort((a, b) => a.seqNo - b.seqNo).map(p => (p.punchTime ?? '').trim()).filter(Boolean);
+}
+/** a request copied from the old portal has no rows in the new DPR tables: show the old DPR text and total as one line */
+function withOldDpr(t: OtTask[], row: any): OtTask[] {
+  if (t.length || row?.oldRef == null || !(Number(row?.dprMin) > 0)) { return t; }
+  return [{ name: 'DPR (old portal)', remark: (row.taskSummary ?? '').toString(), mins: Number(row.dprMin) }];
+}
+function tasksWhere(list: ApiTask[], match: (t: ApiTask) => boolean): OtTask[] {
+  return list.filter(match).sort((a, b) => a.seqNo - b.seqNo)
+    .map(t => ({ name: t.taskName ?? '', remark: t.taskRemark ?? '', mins: t.minutes ?? 0, note: (t.taskNote ?? '').trim() }));
 }
 
-/** Sample for the signed-in employee: punch/DPR for every eligible day of the last two months, and requests on some. */
-export function sampleMine(me: { id: string; name: string }): { days: OtDay[]; requests: OtRequest[] } {
-  const now = new Date();
-  const months = [new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 1)];
+export function mapHods(rows: any[] | null | undefined): Hod[] {
+  return (rows ?? []).map(h => ({ id: (h.hodId ?? '').toString(), name: titleCase((h.hodName ?? h.hodId ?? '').toString()), isDefault: h.isDefault === 'Y', depts: titleCase((h.departments ?? '').toString()) }));
+}
+
+/** GetMyDays → the month's OT days and the requests sitting on them. */
+export function mapMyDays(data: any, me: { id: string; name: string }): { days: OtDay[]; requests: OtRequest[] } {
+  const punches: ApiPunch[] = data?.punches ?? [];
+  const tasks: ApiTask[] = data?.tasks ?? [];
   const days: OtDay[] = [];
   const requests: OtRequest[] = [];
-  // per month: which eligible-day index gets which request state
-  const plan: ('ok' | 'ops' | 'pend' | 'rej' | '')[][] = [['ok', 'ops', 'ok', 'rej', '', ''], ['pend', '', 'rej', '', '']];
-  months.forEach((ms, mi) => {
-    eligibleDates(ms.getFullYear(), ms.getMonth(), now).forEach((x, i) => {
-      const k = (mi * 2 + i) % PUNCHES.length;
-      const noPunch = mi === 0 && i === 4;
-      const day: OtDay = { empId: me.id, date: x.iso, special: x.special, punches: noPunch ? [] : PUNCHES[k].p, site: PUNCHES[k].site, tasks: noPunch ? [] : TASKS[k] };
-      days.push(day);
-      const st = plan[mi][i] ?? '';
-      if (!st || allowance(day.punches) === 'none' || !dprMin(day.tasks)) { return; }
-      const ago = (d: number) => new Date(Date.now() - d * 86400000).toISOString();
-      requests.push(req({
-        empId: me.id, empName: me.name, date: x.iso, special: x.special, punches: day.punches, site: day.site, tasks: day.tasks,
-        task: day.tasks[0]?.name ?? '', worked: Math.round(workMin(day.punches) / 15) * 15, brief: BRIEFS[k % BRIEFS.length], requestedOn: ago(12 - i),
-        hod: st === 'pend' ? 'PENDING' : st === 'rej' ? 'REJECTED' : 'APPROVED',
-        hodRemark: st === 'rej' ? 'Please list what needed the weekend.' : st === 'pend' ? '' : 'Approved — urgent work.',
-        ops: st === 'ok' ? 'APPROVED' : st === 'ops' ? 'PENDING' : 'WAITING',
-        opsRemark: st === 'ok' ? 'Punches and DPR match.' : ''
-      }));
-    });
-  });
+  for (const d of (data?.days ?? []) as any[]) {
+    const date = dayIso(d.workDate);
+    const p = punchesWhere(punches, x => dayIso(x.workDate) === date);
+    const t = withOldDpr(tasksWhere(tasks, x => dayIso(x.workDate) === date), d);
+    const special = d.specialNote ?? '';
+    const site = d.site ?? '';
+    days.push({ empId: me.id, date, special, punches: p, site, tasks: t, canRequest: d.canRequest === 'Y' });
+    if (d.requestId != null) {
+      requests.push({
+        id: d.requestId, empId: me.id, empName: me.name, dept: '', date, special, punches: p, site, tasks: t,
+        task: d.taskSummary ?? '', worked: d.workedMin ?? 0, brief: d.brief ?? '',
+        hodId: d.hodId ?? '', hodName: titleCase(d.hodName ?? ''), hod: hodState(d.hodStatus), hodRemark: d.hodNote ?? '',
+        ops: opsState(d.opsStatus), opsRemark: d.opsNote ?? '', requestedOn: d.requestedOn ?? '', canCancel: d.canCancel === 'Y',
+        oldRef: d.oldRef ?? null
+      });
+    }
+  }
   return { days, requests };
 }
 
-/** Sample for the approval screen: requests from the HOD's team, and from other HODs' teams for Operations. */
-export function sampleQueue(me: { id: string; name: string }): OtRequest[] {
-  const now = new Date();
-  const people = [
-    { id: 'ADN4266', name: 'Rahul Menon', dept: 'Projects', hod: me },
-    { id: 'ADS5051', name: 'Fatma Al Kindi', dept: 'Finance', hod: me },
-    { id: 'ITS20', name: 'Joseph Thomas', dept: 'IT', hod: me },
-    { id: 'AIS557', name: 'Priya Nair', dept: 'Procurement', hod: me },
-    { id: 'ADN4262', name: 'Mohammed Al Saadi', dept: 'Projects', hod: { id: HODS[1].id, name: HODS[1].name } },
-    { id: 'IES83', name: 'Anitha George', dept: 'QA / QC', hod: { id: HODS[3].id, name: HODS[3].name } },
-    { id: 'ADS4860', name: 'Salim Al Lawati', dept: 'Admin', hod: { id: HODS[4].id, name: HODS[4].name } }
-  ];
-  const states: [HodState, OpsState][] = [
-    ['PENDING', 'WAITING'], ['PENDING', 'WAITING'], ['APPROVED', 'PENDING'], ['PENDING', 'WAITING'], ['APPROVED', 'PENDING'],
-    ['APPROVED', 'APPROVED'], ['APPROVED', 'PENDING'], ['REJECTED', 'WAITING'], ['APPROVED', 'REJECTED'], ['PENDING', 'WAITING'], ['APPROVED', 'PENDING']
-  ];
-  const dates = [new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 1)]
-    .flatMap(ms => eligibleDates(ms.getFullYear(), ms.getMonth(), now));
-  return states.map(([h, o], i) => {
-    const p = people[i % people.length];
-    const x = dates[dates.length - 1 - (i % Math.min(4, dates.length))];   // mostly this month
-    const k = (i + 1) % PUNCHES.length;
-    const w = workMin(PUNCHES[k].p);
-    return req({
-      empId: p.id, empName: p.name, dept: p.dept, date: x.iso, special: x.special, punches: PUNCHES[k].p, site: PUNCHES[k].site, tasks: TASKS[k],
-      task: TASKS[k][0]?.name ?? 'Weekend support', worked: i === 1 ? w + 150 : Math.round(w / 15) * 15, brief: BRIEFS[i % BRIEFS.length],
-      hodId: p.hod.id, hodName: p.hod.name, hod: h, ops: o, requestedOn: new Date(Date.now() - (i + 1) * 36e5 * 9).toISOString(),
-      hodRemark: h === 'REJECTED' ? 'Not pre-approved.' : h === 'APPROVED' ? 'Approved.' : '',
-      opsRemark: o === 'REJECTED' ? 'Duplicate of an earlier claim.' : o === 'APPROVED' ? 'OK.' : ''
-    });
-  });
+/** GetQueue → the requests of one approval queue. */
+export function mapQueue(data: any): OtRequest[] {
+  const punches: ApiPunch[] = data?.punches ?? [];
+  const tasks: ApiTask[] = data?.tasks ?? [];
+  return ((data?.requests ?? []) as any[]).map(r => ({
+    id: r.requestId, empId: r.empId ?? '', empName: titleCase(r.empName ?? r.empId ?? ''), dept: titleCase(r.department ?? ''),
+    date: dayIso(r.workDate), special: r.specialNote ?? '',
+    punches: punchesWhere(punches, x => x.requestId === r.requestId), site: r.site ?? '',
+    tasks: withOldDpr(tasksWhere(tasks, x => x.requestId === r.requestId), r),
+    task: r.taskSummary ?? '', worked: r.workedMin ?? 0, brief: r.brief ?? '',
+    hodId: r.hodId ?? '', hodName: titleCase(r.hodName ?? ''), hod: hodState(r.hodStatus), hodRemark: r.hodNote ?? '',
+    ops: opsState(r.opsStatus), opsRemark: r.opsNote ?? '', requestedOn: r.requestedOn ?? '',
+    canAct: r.canAct === 'Y', canRevert: r.canRevert === 'Y', oldRef: r.oldRef ?? null
+  }));
+}
+
+// ══ request history (TS_STAFF_OT_LOG via GetRequest) + DPR text ═════════════
+
+export interface OtLogEntry { action: string; who: string; role: string; note: string; on: string; }
+
+export function mapLog(rows: any[] | null | undefined): OtLogEntry[] {
+  return (rows || []).map(x => ({
+    action: (x.action || '').toString().trim().toUpperCase(),
+    who: titleCase((x.actorName || x.actorId || '').toString().trim()),
+    role: (x.actorRole || '').toString().trim().toUpperCase(),
+    note: (x.note || '').toString().trim(),
+    on: (x.actionOn || '').toString()
+  }));
+}
+
+const LOG_LABEL: Record<string, string> = {
+  CREATED: 'Requested', REREQUESTED: 'Requested again', CANCELLED: 'Cancelled',
+  HOD_APPROVED: 'HOD approved', HOD_REJECTED: 'HOD rejected', HOD_REVERTED: 'HOD reverted to pending',
+  OPS_APPROVED: 'Operations confirmed', OPS_REJECTED: 'Operations rejected', OPS_REVERTED: 'Operations reverted'
+};
+export function logLabel(a: string): string { return LOG_LABEL[a] || titleCase(a.replace(/_/g, ' ')); }
+export function logCls(a: string): string {
+  return /APPROVED$/.test(a) ? 'done' : /REJECTED$/.test(a) ? 'bad' : /CANCELLED|REVERTED/.test(a) ? 'warn' : 'cur';
+}
+
+/** the day's DPR as plain text — what the old page's "Copy" button put on the clipboard */
+export function dprText(r: { date: string; tasks: OtTask[] }): string {
+  if (!r.tasks.length) { return 'No DPR logged on ' + r.date; }
+  return r.tasks.map((t, i) => `${i + 1}. ${t.name}${t.remark ? ' :- ' + t.remark : ''} (${hm(t.mins)})`).join('\n')
+    + `\nTotal: ${hm(dprMin(r.tasks))}`;
+}
+
+// ══ HOD decision lock (same rule as PKG_OTFORM.OT_HOD_OPEN) ════════════════
+/** the day of the next month on which HOD decisions on a month close */
+export const HOD_CLOSE_DAY = 25;
+/** HOD approve / reject / revert is open for a month in that month and in the next one until the 24th */
+export function hodOpen(y: number, m: number, today = new Date()): boolean {
+  const cur = today.getFullYear() * 12 + today.getMonth(), k = y * 12 + m;
+  return k >= cur || (k === cur - 1 && today.getDate() < HOD_CLOSE_DAY);
+}
+/** "25 December 2026" — when HOD decisions on this month close */
+export function hodCloseText(y: number, m: number): string {
+  return new Date(y, m + 1, HOD_CLOSE_DAY).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 }

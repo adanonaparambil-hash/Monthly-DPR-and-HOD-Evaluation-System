@@ -1,0 +1,77 @@
+<div class="wn-overlay" *ngIf="open" (click)="close()">
+  <div class="wn-card" role="dialog" aria-modal="true" aria-labelledby="wnTitle" (click)="$event.stopPropagation()">
+
+    <!-- header -->
+    <div class="wn-head">
+      <span class="wn-spark"><i class="fas fa-wand-magic-sparkles"></i></span>
+      <div class="wn-head-tx">
+        <b id="wnTitle">What's new in the portal</b>
+        <small>{{ entries.length ? 'New modules you can use — a one-minute tour of each' : 'Nothing new right now' }}</small>
+      </div>
+      <button type="button" class="wn-x" (click)="close()" title="Close" aria-label="Close"><i class="fas fa-xmark"></i></button>
+    </div>
+
+    <div class="wn-body" *ngIf="entry as e; else empty">
+      <!-- modules -->
+      <nav class="wn-rail" *ngIf="entries.length > 1" aria-label="New modules">
+        <button type="button" *ngFor="let m of entries; let i = index" class="wn-mod" [class.on]="i === index" (click)="pick(i)"
+                [style.--c]="m.color">
+          <span class="wn-mod-ic"><i class="fas" [ngClass]="m.icon"></i></span>
+          <span class="wn-mod-tx"><b>{{ m.title }}</b><small>{{ releasedText(m) }}</small></span>
+          <span class="wn-new" *ngIf="isNew(m)">NEW</span>
+        </button>
+      </nav>
+
+      <!-- the module -->
+      <section class="wn-main" [style.--c]="e.color">
+        <div class="wn-hero">
+          <span class="wn-hero-ic"><i class="fas" [ngClass]="e.icon"></i></span>
+          <div>
+            <span class="wn-tag"><i class="fas fa-star"></i> New · {{ releasedText(e) }}</span>
+            <div class="wn-title">{{ e.title }}</div>
+            <p>{{ e.tagline }}</p>
+          </div>
+        </div>
+
+        <div class="wn-slide" *ngIf="e.steps[step] as s">
+          <span class="wn-slide-ic"><i class="fas" [ngClass]="s.icon"></i></span>
+          <div class="wn-slide-tx">
+            <small class="wn-stepno">Step {{ step + 1 }} of {{ e.steps.length }}</small>
+            <div class="wn-slide-title">{{ s.title }}</div>
+            <p>{{ s.text }}</p>
+            <ul *ngIf="s.points?.length">
+              <li *ngFor="let p of s.points"><i class="fas fa-check"></i><span>{{ p }}</span></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="wn-dots" role="tablist" aria-label="Steps">
+          <button type="button" *ngFor="let s of e.steps; let i = index" [class.on]="i === step" [class.done]="i < step"
+                  (click)="goTo(i)" [attr.aria-label]="'Step ' + (i + 1)"></button>
+        </div>
+
+        <div class="wn-actions">
+          <button type="button" class="wn-btn ghost" (click)="back()" [disabled]="step === 0"><i class="fas fa-arrow-left"></i> Back</button>
+          <div class="wn-grow"></div>
+          <button type="button" class="wn-btn soft" (click)="openModule()"><i class="fas fa-arrow-up-right-from-square"></i> Open</button>
+          <button type="button" class="wn-btn soft" *ngIf="e.tour?.length" (click)="tour()"><i class="fas fa-route"></i> Take the tour</button>
+          <button type="button" class="wn-btn primary" (click)="next()">
+            {{ lastStep ? (entries.length > 1 ? 'Done' : 'Finish') : 'Next' }} <i class="fas" [ngClass]="lastStep ? 'fa-check' : 'fa-arrow-right'"></i>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <ng-template #empty>
+      <div class="wn-empty"><i class="fas fa-circle-check"></i><span>You're all caught up. New modules will be announced here.</span></div>
+    </ng-template>
+
+    <!-- footer -->
+    <div class="wn-foot">
+      <span><i class="fas fa-circle-info"></i> Reopen any time from <b>What's new</b> <i class="fas fa-wand-magic-sparkles"></i> in the header.</span>
+      <div class="wn-grow"></div>
+      <button type="button" class="wn-link" (click)="close()">Remind me later</button>
+      <button type="button" class="wn-btn ghost sm" *ngIf="entries.length" (click)="done()">Got it, don't show again</button>
+    </div>
+  </div>
+</div>

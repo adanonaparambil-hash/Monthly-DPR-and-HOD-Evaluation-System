@@ -1,0 +1,234 @@
+<div class="hx">
+
+  @if (state === 'loading') {
+    <div class="hx-card hx-center"><app-crane-loader size="md" message="Checking your access"></app-crane-loader></div>
+  } @else if (state === 'denied' || state === 'error') {
+    <div class="hx-card hx-center hx-denied">
+      <span class="hx-denied-ic"><i class="fas" [class.fa-lock]="state === 'denied'" [class.fa-triangle-exclamation]="state === 'error'"></i></span>
+      <h2>{{ state === 'denied' ? 'DPR Hours Exceptions are restricted' : 'Could not open DPR Hours Exceptions' }}</h2>
+      <p>{{ state === 'denied' ? 'Only the IT team can manage reduced DPR hours.' : (stateMessage || 'Please refresh the page and try again.') }}</p>
+    </div>
+  } @else {
+
+  <!-- ═══════════ hero ═══════════ -->
+  <section class="hx-hero">
+    <span class="hx-hero-orb" aria-hidden="true"></span>
+    <span class="hx-hero-ic"><i class="fas fa-user-clock"></i></span>
+    <div class="hx-hero-tx">
+      <h2>DPR Hours Exceptions</h2>
+      <p>A lower daily DPR target for a few employees, for a set period. Everyone else keeps the normal hours.</p>
+      <div class="hx-rules">
+        @for (r of reasons; track r.reasonCode) {
+          <span class="hx-rule" [attr.data-tone]="look(r.reasonCode).tone"><i class="fas" [ngClass]="look(r.reasonCode).icon"></i>{{ r.reasonName }} <b>{{ r.hoursPerDay }} h</b></span>
+        }
+      </div>
+    </div>
+    <button type="button" class="hx-btn primary lg" (click)="openNew()"><i class="fas fa-plus"></i>Add exception</button>
+  </section>
+
+  <!-- ═══════════ summary tiles (click = filter) ═══════════ -->
+  <div class="hx-stats" role="group" aria-label="Summary">
+    <button type="button" class="hx-stat" data-tone="green" [class.on]="filter === 'ACTIVE'" (click)="filter = filter === 'ACTIVE' ? 'all' : 'ACTIVE'">
+      <i class="fas fa-bolt"></i><div><b>{{ counts.ACTIVE }}</b><span>Active now</span></div></button>
+    <button type="button" class="hx-stat" data-tone="blue" [class.on]="filter === 'UPCOMING'" (click)="filter = filter === 'UPCOMING' ? 'all' : 'UPCOMING'">
+      <i class="fas fa-calendar-plus"></i><div><b>{{ counts.UPCOMING }}</b><span>Upcoming</span></div></button>
+    <button type="button" class="hx-stat" data-tone="slate" [class.on]="filter === 'ENDED'" (click)="filter = filter === 'ENDED' ? 'all' : 'ENDED'">
+      <i class="fas fa-flag-checkered"></i><div><b>{{ counts.ENDED }}</b><span>Ended</span></div></button>
+    <button type="button" class="hx-stat" data-tone="red" [class.on]="filter === 'CANCELLED'" (click)="filter = filter === 'CANCELLED' ? 'all' : 'CANCELLED'">
+      <i class="fas fa-ban"></i><div><b>{{ counts.CANCELLED }}</b><span>Cancelled</span></div></button>
+  </div>
+
+  <!-- ═══════════ list ═══════════ -->
+  <section class="hx-card">
+    <div class="hx-bar">
+      <label class="hx-search"><i class="fas fa-magnifying-glass"></i>
+        <input type="text" [(ngModel)]="query" placeholder="Search name, ID, department or reason…" autocomplete="off"></label>
+      <div class="hx-seg" role="group" aria-label="Filter">
+        @for (f of filterTabs; track f.key) {
+          <button type="button" [class.on]="filter === f.key" (click)="filter = f.key">{{ f.label }}<b>{{ counts[f.key] }}</b></button>
+        }
+      </div>
+      <span class="hx-grow"></span>
+      <button type="button" class="hx-btn ghost icon" (click)="loadList()" [disabled]="listLoading" title="Refresh" aria-label="Refresh">
+        <i class="fas fa-rotate" [class.fa-spin]="listLoading"></i></button>
+    </div>
+
+    @if (listLoading && !rows.length) {
+      <div class="hx-center pad"><app-crane-loader size="sm" message="Loading exceptions"></app-crane-loader></div>
+    } @else if (!visible.length) {
+      <div class="hx-empty">
+        <span class="hx-empty-ic"><i class="fas" [ngClass]="rows.length ? 'fa-filter-circle-xmark' : 'fa-user-clock'"></i></span>
+        <h3>{{ rows.length ? 'Nothing matches this filter' : 'No exceptions yet' }}</h3>
+        <p>{{ rows.length ? 'Try another filter or clear the search.' : 'Everyone is on the normal DPR hours. Add one when an employee needs a lower target.' }}</p>
+        @if (!rows.length) { <button type="button" class="hx-btn primary" (click)="openNew()"><i class="fas fa-plus"></i>Add the first exception</button> }
+      </div>
+    } @else {
+      <ul class="hx-list">
+        @for (r of visible; track r.excId) {
+          <li class="hx-row" [attr.data-state]="r.state" [attr.data-tone]="look(r.reasonCode).tone" [class.open]="openId === r.excId">
+            <div class="hx-row-main" role="button" tabindex="0" (click)="toggle(r)" (keydown.enter)="toggle(r)" [attr.aria-expanded]="openId === r.excId">
+              <span class="hx-av">{{ initials(r.employeeName || r.empId) }}</span>
+              <div class="hx-who">
+                <b>{{ (r.employeeName | titlecase) || r.empId }}</b>
+                <small>{{ r.empId }}<ng-container *ngIf="r.department"> · {{ r.department }}</ng-container></small>
+              </div>
+              <span class="hx-reason"><i class="fas" [ngClass]="look(r.reasonCode).icon"></i>{{ r.reasonName || r.reasonCode }}</span>
+              <div class="hx-hours">
+                <b>{{ r.hoursPerDay }}<small> h/day</small></b>
+                <span>{{ r.normalHours != null ? 'normal ' + r.normalHours + ' h' : '' }}</span>
+              </div>
+              <div class="hx-dates">
+                <span><i class="far fa-calendar"></i>{{ fmt(r.dateFrom) }} <i class="fas fa-arrow-right-long"></i> {{ fmt(r.dateTo) }}</span>
+                @if (r.state === 'ACTIVE') {
+                  <div class="hx-prog" [title]="progress(r) + '% of the period done'"><i [style.width.%]="progress(r)"></i></div>
+                  <small>{{ daysLeft(r) }} day{{ daysLeft(r) === 1 ? '' : 's' }} left · {{ r.calendarDays }} days in total</small>
+                } @else if (r.state === 'UPCOMING') {
+                  <small>starts in {{ daysUntil(r) }} day{{ daysUntil(r) === 1 ? '' : 's' }} · {{ r.calendarDays }} days</small>
+                } @else {
+                  <small>{{ r.calendarDays }} days</small>
+                }
+              </div>
+              <span class="hx-badge" [attr.data-state]="r.state">
+                @switch (r.state) {
+                  @case ('ACTIVE') { <i class="hx-live"></i>Active }
+                  @case ('UPCOMING') { <i class="fas fa-hourglass-start"></i>Upcoming }
+                  @case ('ENDED') { <i class="fas fa-check"></i>Ended }
+                  @default { <i class="fas fa-ban"></i>Cancelled }
+                }
+              </span>
+              <div class="hx-acts">
+                @if (r.status === 'A') {
+                  <button type="button" class="hx-btn ghost icon" title="Edit" aria-label="Edit" (click)="openEdit(r, $event)"><i class="fas fa-pen"></i></button>
+                  <button type="button" class="hx-btn ghost icon danger" title="Cancel this exception" aria-label="Cancel this exception" (click)="cancel(r, $event)"><i class="fas fa-ban"></i></button>
+                }
+                <i class="fas fa-chevron-down hx-chev"></i>
+              </div>
+            </div>
+
+            @if (openId === r.excId) {
+              <div class="hx-detail">
+                <div class="hx-impact">
+                  <i class="fas fa-scale-balanced"></i>
+                  <span>Target <b>{{ r.hoursPerDay }} h</b> a working day instead of <b>{{ r.normalHours ?? '—' }} h</b> — {{ diffLabel(r) }}. Weekends, holidays and approved leave are still left out as usual.</span>
+                </div>
+                <dl>
+                  <div><dt>Designation</dt><dd>{{ r.designation || '—' }}</dd></div>
+                  <div><dt>Location</dt><dd>{{ r.location || '—' }}</dd></div>
+                  <div class="wide"><dt>Remarks</dt><dd>{{ r.remarks || '—' }}</dd></div>
+                  <div><dt>Added by</dt><dd>{{ r.createdByName || r.createdBy || '—' }}<small *ngIf="r.createdOn"> · {{ r.createdOn }}</small></dd></div>
+                  @if (r.updatedOn) { <div><dt>Last changed</dt><dd>{{ r.updatedBy }}<small> · {{ r.updatedOn }}</small></dd></div> }
+                  @if (r.state === 'CANCELLED') {
+                    <div class="wide cancelled"><dt>Cancelled</dt><dd>{{ r.cancelledBy }}<small> · {{ r.cancelledOn }}</small><ng-container *ngIf="r.cancelNote"> — {{ r.cancelNote }}</ng-container></dd></div>
+                  }
+                </dl>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </section>
+  }
+</div>
+
+  <!-- ═══════════ add / edit panel — outside .hx on purpose: .hx is a size container, and a container
+       would trap this fixed panel inside the page instead of the window ═══════════ -->
+  @if (form) {
+    <div class="hx-shade" (click)="closeForm()"></div>
+    <aside class="hx-panel" role="dialog" aria-modal="true" [attr.aria-label]="form.excId ? 'Edit exception' : 'Add exception'">
+      <header class="hx-panel-head">
+        <span class="hx-hero-ic sm"><i class="fas" [ngClass]="form.excId ? 'fa-pen' : 'fa-user-clock'"></i></span>
+        <div><h2>{{ form.excId ? 'Edit exception' : 'Add exception' }}</h2><p>The reason decides the daily hours</p></div>
+        <button type="button" class="hx-btn ghost icon" (click)="closeForm()" aria-label="Close"><i class="fas fa-xmark"></i></button>
+      </header>
+
+      <div class="hx-panel-body">
+        <!-- employee -->
+        <section class="hx-field">
+          <label class="hx-lbl" for="hx-emp-input">Employee <em>*</em></label>
+          @if (form.emp) {
+            <div class="hx-chosen">
+              <span class="hx-av">{{ initials(form.emp.employeeName || form.emp.empId) }}</span>
+              <div class="hx-who"><b>{{ (form.emp.employeeName | titlecase) || form.emp.empId }}</b>
+                <small>{{ form.emp.empId }}<ng-container *ngIf="form.emp.department"> · {{ form.emp.department }}</ng-container></small></div>
+              <span class="hx-normal">Normal <b>{{ form.emp.normalHours }} h</b></span>
+              @if (!form.excId) { <button type="button" class="hx-btn ghost icon" (click)="clearEmp()" aria-label="Change employee" title="Change employee"><i class="fas fa-xmark"></i></button> }
+            </div>
+          } @else {
+            <div class="hx-picker">
+              <label class="hx-search full"><i class="fas fa-magnifying-glass"></i>
+                <input id="hx-emp-input" type="text" [(ngModel)]="empQuery" (input)="onEmpInput()" (focus)="onEmpFocus()"
+                       placeholder="Type a name or employee ID…" autocomplete="off"></label>
+              @if (empOpen) {
+                <ul class="hx-pop" role="listbox">
+                  @if (empLoading && !empResults.length) { <li class="hx-pop-note"><i class="fas fa-circle-notch fa-spin"></i>Searching…</li> }
+                  @else if (!empResults.length) { <li class="hx-pop-note">No active employee found</li> }
+                  @for (e of empResults; track e.empId) {
+                    <li role="option" (mousedown)="$event.preventDefault()" (click)="pickEmp(e)">
+                      <span class="hx-av sm">{{ initials(e.employeeName || e.empId) }}</span>
+                      <div class="hx-who"><b>{{ e.employeeName | titlecase }}</b><small>{{ e.empId }}<ng-container *ngIf="e.department"> · {{ e.department }}</ng-container></small></div>
+                      <span class="hx-normal">{{ e.normalHours }} h</span>
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        </section>
+
+        <!-- reason = hours -->
+        <section class="hx-field">
+          <span class="hx-lbl">Reason <em>*</em></span>
+          <div class="hx-reasons" role="radiogroup" aria-label="Reason">
+            @for (r of reasons; track r.reasonCode) {
+              <button type="button" class="hx-rtile" role="radio" [attr.aria-checked]="form.reasonCode === r.reasonCode"
+                      [attr.data-tone]="look(r.reasonCode).tone" [class.on]="form.reasonCode === r.reasonCode" (click)="form.reasonCode = r.reasonCode; form.error = ''">
+                <span class="hx-rtile-ic"><i class="fas" [ngClass]="look(r.reasonCode).icon"></i></span>
+                <span class="hx-rtile-tx">{{ r.reasonName }}</span>
+                <b class="hx-rtile-h">{{ r.hoursPerDay }}<small> h/day</small></b>
+              </button>
+            }
+          </div>
+        </section>
+
+        <!-- dates -->
+        <section class="hx-field hx-two">
+          <label><span class="hx-lbl">From <em>*</em></span>
+            <input class="hx-input" type="date" [(ngModel)]="form.dateFrom" (ngModelChange)="form.error = ''"></label>
+          <label><span class="hx-lbl">To <em>*</em></span>
+            <input class="hx-input" type="date" [(ngModel)]="form.dateTo" [min]="form.dateFrom" (ngModelChange)="form.error = ''"></label>
+        </section>
+
+        <section class="hx-field">
+          <label class="hx-lbl" for="hx-remarks">Remarks</label>
+          <textarea id="hx-remarks" class="hx-input" rows="3" maxlength="500" [(ngModel)]="form.remarks" placeholder="e.g. HR letter ref., doctor's note, who asked for it"></textarea>
+        </section>
+
+        <!-- live preview -->
+        @if (form.emp && chosenReason) {
+          <div class="hx-preview" [attr.data-tone]="look(form.reasonCode).tone">
+            <div class="hx-preview-nums">
+              <span class="was"><small>Normal</small><b>{{ form.emp.normalHours }} h</b></span>
+              <i class="fas fa-arrow-right-long"></i>
+              <span class="now"><small>During the period</small><b>{{ chosenReason.hoursPerDay }} h</b></span>
+            </div>
+            <p>
+              <b>{{ (form.emp.employeeName | titlecase) || form.emp.empId }}</b> will be expected to log <b>{{ chosenReason.hoursPerDay }} h</b> per working day
+              @if (formDays) { from <b>{{ fmt(form.dateFrom) }}</b> to <b>{{ fmt(form.dateTo) }}</b> ({{ formDays }} calendar days)}.
+              Dashboards, rankings and the AI report use this automatically.
+            </p>
+          </div>
+        }
+
+        @if (form.error || (formClash && form.emp)) {
+          <div class="hx-alert"><i class="fas fa-triangle-exclamation"></i>{{ form.error || formProblem }}</div>
+        }
+      </div>
+
+      <footer class="hx-panel-foot">
+        <button type="button" class="hx-btn ghost" (click)="closeForm()" [disabled]="form.saving">Close</button>
+        <button type="button" class="hx-btn primary" (click)="save()" [disabled]="form.saving">
+          <i class="fas" [ngClass]="form.saving ? 'fa-circle-notch fa-spin' : 'fa-check'"></i>{{ form.excId ? 'Save changes' : 'Save exception' }}</button>
+      </footer>
+    </aside>
+  }

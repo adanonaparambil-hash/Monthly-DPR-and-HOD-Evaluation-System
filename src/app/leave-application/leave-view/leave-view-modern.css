@@ -1,0 +1,130 @@
+/* ═══════════ Leave view — modern layer (2026-11-23) ═══════════
+   Loaded AFTER leave-view.component.css. Look + motion only; same layout and sizes, so the
+   page does not get longer (the user watches vertical scroll). Tokens: --lv-* (light/dark).
+   Every animation is switched off under prefers-reduced-motion. */
+
+/* ── action bar: one glass toolbar ── */
+.lvv-top-r { flex-wrap: wrap; gap: 8px; padding: 6px; border-radius: 16px; background: color-mix(in srgb, var(--lv-card) 75%, transparent);
+  border: 1px solid var(--lv-line); box-shadow: var(--lv-shadow); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  animation: lvmDrop .45s cubic-bezier(.22, 1, .36, 1) both; }
+.lvv-top-r .lvv-btn { transition: transform .18s, box-shadow .18s, background .18s, color .18s; }
+.lvv-top-r .lvv-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 20px -12px rgba(16, 38, 31, .45); }
+.lvv-top-r .lvv-btn:hover i { animation: lvmWiggle .5s ease; }
+
+/* ── hero: living gradient, light sweep, rotating avatar ring, breathing status ── */
+.lvv-hero { background-size: 180% 180% !important; animation: lvmIn .5s cubic-bezier(.22, 1, .36, 1) backwards, lvmShift 14s ease-in-out infinite !important; }
+.lvv-hero::after { content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .12), transparent); transform: skewX(-18deg); animation: lvmSweep 7s ease-in-out infinite 1.2s; }
+.lvv-av { position: relative; animation: lvmPop .55s cubic-bezier(.2, .9, .3, 1.35) .15s both; }
+.lvv-av::before { content: ""; position: absolute; inset: -5px; border-radius: 50%; padding: 2px;
+  background: conic-gradient(from 0deg, var(--st), transparent 35%, var(--st) 70%, transparent);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: lvmSpin 6s linear infinite; }
+.lvv-hero-id h1 { animation: lvmRise .5s ease .2s both; }
+.lvv-chip { animation: lvmRise .45s ease both; }
+.lvv-chips .lvv-chip:nth-child(1) { animation-delay: .28s; }
+.lvv-chips .lvv-chip:nth-child(2) { animation-delay: .34s; }
+.lvv-chips .lvv-chip:nth-child(3) { animation-delay: .40s; }
+.lvv-hero-facts > div { transition: background .2s, transform .2s; border-radius: 10px; }
+.lvv-hero-facts > div:hover { background: rgba(255, 255, 255, .08); transform: translateY(-1px); }
+.lvv-hero.st-P .lvv-status { animation: lvmBreath 2.6s ease-in-out infinite; }
+.lvv-hero.st-A .lvv-status i { animation: lvmPop .5s cubic-bezier(.2, .9, .3, 1.5) .4s both; }
+
+/* ── ticket: tilt-on-hover dates, glowing day counter, a plane flying the route ── */
+.lvv-ticket { transition: box-shadow .25s, transform .25s; }
+.lvv-ticket:hover { box-shadow: 0 18px 40px -24px rgba(16, 107, 80, .55); }
+.lvv-type-ic { animation: lvmPop .5s cubic-bezier(.2, .9, .3, 1.4) .2s both; }
+.lvv-date { position: relative; overflow: hidden; transition: transform .25s, box-shadow .25s; }
+.lvv-date::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--lv-grad); }
+.lvv-date:hover { transform: translateY(-3px) rotate(-1deg); box-shadow: 0 12px 24px -16px rgba(16, 38, 31, .5); }
+.lvv-range .lvv-date:last-child:hover { transform: translateY(-3px) rotate(1deg); }
+.lvv-date b { background: linear-gradient(180deg, var(--lv-ink) 40%, color-mix(in srgb, var(--lv-green) 70%, var(--lv-ink))); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.lvv-span { position: relative; }
+.lvv-span-pill { position: relative; animation: lvmPop .55s cubic-bezier(.2, .9, .3, 1.4) .35s both; }
+.lvv-span-pill::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--lv-green) 45%, transparent); animation: lvmRipple 2.8s ease-out infinite 1s; }
+.lvv-plane { position: absolute; z-index: 2; top: 50%; left: 0; font-size: 13px; color: var(--lv-green); transform: translate(-50%, -50%) rotate(0deg);
+  filter: drop-shadow(0 3px 4px rgba(16, 107, 80, .35)); animation: lvmFly 5.5s cubic-bezier(.45, .05, .55, .95) infinite 1s; opacity: 0; }
+.lvv-ticket-f { flex-wrap: wrap; }
+.lvv-lprog { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.lvv-lprog-bar { width: 140px; height: 6px; border-radius: 999px; background: var(--lv-line); overflow: hidden; display: block; }
+.lvv-lprog-bar i { display: block; height: 100%; border-radius: inherit; background: var(--lv-grad); animation: lvmGrow 1.2s cubic-bezier(.22, 1, .36, 1) .4s backwards; }
+.lvv-lprog b { font-size: 12px; font-weight: 800; color: var(--lv-green); font-variant-numeric: tabular-nums; }
+
+/* ── cards: lift + section icon spin-in ── */
+.lvv-sec { transition: transform .25s, box-shadow .25s; }
+.lvv-sec:hover { box-shadow: 0 18px 36px -26px rgba(16, 38, 31, .5); }
+.lvv-sh-ic { animation: lvmPop .45s cubic-bezier(.2, .9, .3, 1.4) both; }
+.lvv-sec:hover .lvv-sh-ic, .lvv-tl:hover .lvv-sh-ic { animation: lvmWiggle .6s ease; }
+.lvv-reason { transition: border-color .2s, transform .2s; }
+.lvv-reason:hover { transform: translateX(3px); }
+.lvv-row .ri { transition: transform .2s, background .2s, color .2s; }
+.lvv-row:hover .ri { transform: scale(1.1) rotate(-8deg); background: var(--lv-green); color: #fff; }
+
+/* document: animated dashed border */
+.lvv-doc { position: relative; border-style: solid; border-color: transparent;
+  background: linear-gradient(var(--lv-card), var(--lv-card)) padding-box,
+              repeating-linear-gradient(90deg, color-mix(in srgb, var(--lv-green) 55%, transparent) 0 10px, transparent 10px 18px) border-box;
+  background-size: auto, 36px 100%; animation: lvmMarch 1.8s linear infinite; }
+.lvv-doc-ic { transition: transform .25s; }
+.lvv-doc:hover .lvv-doc-ic { transform: translateY(-3px) rotate(-4deg); }
+
+/* handovers: stagger in, pending ones breathe */
+.lvv-ho { animation: lvmRise .45s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 80ms + 150ms); }
+.lvv-ho.h-current::before { animation: lvmBar 1.8s ease-in-out infinite; }
+.lvv-ho-av { transition: transform .25s; }
+.lvv-ho:hover .lvv-ho-av { transform: scale(1.08); }
+
+/* ── approval timeline: steps pop in one by one, the line draws itself ── */
+.lvv-tl li { animation: lvmRise .45s cubic-bezier(.22, 1, .36, 1) both; animation-delay: calc(var(--i, 0) * 110ms + 200ms); }
+.lvv-tl li .dot { animation: lvmPop .45s cubic-bezier(.2, .9, .3, 1.4) both; animation-delay: calc(var(--i, 0) * 110ms + 260ms); }
+.lvv-tl li.s-current .dot { animation: lvmPop .45s cubic-bezier(.2, .9, .3, 1.4) both, lvmPulse 1.8s ease-out infinite 1s; animation-delay: calc(var(--i, 0) * 110ms + 260ms), 1.2s; }
+.lvv-tl li:not(:last-child)::after { transform-origin: top; animation: lvmDraw .5s ease both; animation-delay: calc(var(--i, 0) * 110ms + 380ms); }
+.lvv-tl li > div { transition: transform .2s; }
+.lvv-tl li:hover > div { transform: translateX(3px); }
+.lvv-prog-bar i { position: relative; overflow: hidden; }
+.lvv-prog-bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-100%); animation: lvmShimmer 2.4s ease-in-out infinite 1.4s; }
+
+/* your-approval card: soft glow so the approver sees it */
+.lvv-act { animation: lvmIn .5s cubic-bezier(.22, 1, .36, 1) backwards, lvmGlow 2.8s ease-in-out infinite 1s; }
+
+/* Axpert strip */
+.lvv-axp { animation: lvmRise .45s ease .2s both; }
+.lvv-axp.ok > i { animation: lvmPop .5s cubic-bezier(.2, .9, .3, 1.5) .5s both; }
+
+@keyframes lvmIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes lvmPulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lv-amber) 45%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@keyframes lvmDrop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+@keyframes lvmRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes lvmPop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+@keyframes lvmSpin { to { transform: rotate(360deg); } }
+@keyframes lvmShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes lvmSweep { 0%, 55% { left: -40%; } 100% { left: 130%; } }
+@keyframes lvmBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+@keyframes lvmWiggle { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-12deg); } 60% { transform: rotate(8deg); } }
+@keyframes lvmRipple { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes lvmFly { 0% { left: 0; opacity: 0; } 8% { opacity: 1; } 42% { left: 42%; opacity: 1; } 47% { opacity: 0; } 53% { left: 58%; opacity: 0; } 58% { opacity: 1; } 92% { opacity: 1; } 100% { left: 100%; opacity: 0; } }
+@keyframes lvmGrow { from { width: 0; } }
+@keyframes lvmMarch { to { background-position: 0 0, 36px 0; } }
+@keyframes lvmBar { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes lvmDraw { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes lvmShimmer { 0%, 40% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes lvmGlow { 0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--lv-green) 10%, transparent), var(--lv-shadow); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--lv-green) 18%, transparent), var(--lv-shadow); } }
+
+@media (max-width: 768px) {
+  .lvv-top-r { padding: 4px; }
+  .lvv-lprog { margin-left: 0; width: 100%; }
+  .lvv-lprog-bar { flex: 1; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lvv-top-r, .lvv-hero, .lvv-hero::after, .lvv-av, .lvv-av::before, .lvv-hero-id h1, .lvv-chip, .lvv-status, .lvv-type-ic, .lvv-span-pill, .lvv-span-pill::after,
+  .lvv-plane, .lvv-lprog-bar i, .lvv-sh-ic, .lvv-doc, .lvv-ho, .lvv-ho::before, .lvv-tl li, .lvv-tl li .dot, .lvv-tl li::after, .lvv-prog-bar i::after, .lvv-act, .lvv-axp, .lvv-axp > i {
+    animation: none !important; transition: none !important;
+  }
+  .lvv-plane { display: none; }
+}
+
+/* phones: no room for the route line, so no plane; the handover status badge drops under the name */
+@media (max-width: 560px) {
+  .lvv-plane { display: none; }
+  .lvv-ho header { flex-wrap: wrap; }
+  .lvv-ho-st { order: 3; margin-left: 50px; }
+}

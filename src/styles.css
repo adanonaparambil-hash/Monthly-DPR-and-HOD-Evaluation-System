@@ -1221,3 +1221,18 @@ html body .layout-container:has(.profile-overlay.active) .header,
 html body .layout-container:has(.notice-overlay) .header {
   display: none !important;
 }
+
+/* GLASS THEME: colour comes from the .theme-tint layer in layout.css; the body
+   gradient is set inline by theme.ts. No catch-all surface overrides here. */
+body.glass-theme { min-height: 100vh; }
+
+/* THEME SWITCH: theme.ts plays a circular reveal of the new theme from the
+   click point (View Transitions API). Turn off the default cross-fade so
+   only the circle animates; the new page sits on top. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(root) { z-index: 1; }
+::view-transition-new(root) { z-index: 2; }
+
+/* sidebar menu (layout-theme-engine.css): angle for the travelling border light */
+@property --sn-ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }

@@ -1,8 +1,14 @@
-<div class="layout-container" [class.dark-theme]="isDarkMode" [class.sidebar-collapsed]="sidebarCollapsed" [class.rtl]="i18n.isAr()">
+<div class="layout-container"
+     [ngClass]="themeClasses"
+     [class.sidebar-collapsed]="sidebarCollapsed"
+     [class.rtl]="i18n.isAr()">
   <!-- Session Monitor -->
   <app-session-monitor></app-session-monitor>
   <!-- Notice Popup -->
   <app-notice-popup></app-notice-popup>
+  <!-- What's new: new-module announcements and on-page tours -->
+  <app-whats-new></app-whats-new>
+  <app-tour></app-tour>
   <!-- Sidebar -->
   <aside class="sidebar" [class.dpr-only-mode]="isDPROnlyMode" [attr.dir]="i18n.dir()" [attr.lang]="i18n.lang()">
     <div class="logo">
@@ -152,7 +158,7 @@
           </a>
           <div class="sn-tree" *ngIf="isApprovalsMenuOpen" [@slideDown]>
             <a class="sn-leaf" routerLink="/leave-approval" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Form Approvals' | t }}</span></a>
-            <a class="sn-leaf" *ngIf="showOtMenus" routerLink="/ot-approvals" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Staff OT Approvals' | t }}</span></a>
+            <a class="sn-leaf" *ngIf="showOtApprovals" routerLink="/ot-approvals" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Staff OT Approvals' | t }}</span></a>
             <a class="sn-leaf" *ngIf="showLeaveMenus" routerLink="/leave-inbox" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Leave Approvals' | t }}</span></a>
           </div>
         </div>
@@ -192,7 +198,7 @@
       </ng-container>
 
       <!-- ── ADMIN — System Master (HOD / CED / Employee-Master whitelist) ── -->
-      <ng-container *ngIf="!isDPROnlyMode && (isHod || isCed || isEmployeeMasterUser)">
+      <ng-container *ngIf="!isDPROnlyMode && (isHod || isCed || isEmployeeMasterUser || showDprHoursException)">
         <div class="sn-sec"><span>{{ 'Admin' | t }}</span></div>
         <div class="sn-group" [class.open]="isSystemMasterMenuOpen">
           <a class="sn-item" (click)="toggleSystemMasterMenu()" [class.active]="isSystemMasterRouteActive()" href="javascript:void(0)" [attr.aria-expanded]="isSystemMasterMenuOpen" [title]="'System Master' | t">
@@ -202,7 +208,8 @@
           <div class="sn-tree" *ngIf="isSystemMasterMenuOpen" [@slideDown]>
             <a class="sn-leaf" *ngIf="isHod || isCed" routerLink="/notice-management" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Communication Master' | t }}</span></a>
             <a class="sn-leaf" *ngIf="isHod" routerLink="/hod-master" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'HOD Master' | t }}</span></a>
-            <a class="sn-leaf" routerLink="/employee-master" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Employee Master' | t }}</span></a>
+            <a class="sn-leaf" *ngIf="isHod || isCed || isEmployeeMasterUser" routerLink="/employee-master" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'Employee Master' | t }}</span></a>
+            <a class="sn-leaf" *ngIf="showDprHoursException" routerLink="/dpr-hours-exception" routerLinkActive="active" (click)="closeSidebarOnMobile()"><span class="sn-tx">{{ 'DPR Hours Exceptions' | t }}</span></a>
           </div>
         </div>
       </ng-container>
@@ -234,8 +241,10 @@
     <!-- Header -->
     <header class="header" [@slideDown] [attr.dir]="i18n.dir()" [attr.lang]="i18n.lang()">
       <div class="header-left hd-left">
-        <button type="button" class="menu-toggle hd-ibtn" (click)="toggleSidebar()" [attr.aria-label]="(sidebarCollapsed ? 'Open menu' : 'Close menu') | t" [title]="'Menu' | t">
-          <i class="fas fa-bars"></i>
+        <button type="button" class="menu-toggle hd-ibtn hd-menu-btn" (click)="toggleSidebar()" [class.is-open]="!sidebarCollapsed"
+                [attr.aria-label]="(sidebarCollapsed ? 'Open menu' : 'Close menu') | t" [attr.aria-expanded]="!sidebarCollapsed" [title]="'Menu' | t">
+          <!-- three lines: staggered while the menu is open (hover = "collapse" arrow), even while closed -->
+          <span class="hd-burger" aria-hidden="true"><i></i><i></i><i></i></span>
         </button>
         <span class="hd-div" aria-hidden="true"></span>
         <div class="hd-titles">
@@ -254,10 +263,24 @@
           <span [attr.lang]="i18n.isAr() ? 'en' : 'ar'">{{ i18n.isAr() ? 'EN' : 'ع' }}</span>
         </button>
 
-        <!-- Dark Mode Toggle -->
-        <button type="button" class="hd-ibtn" (click)="toggleTheme()" [title]="(isDarkMode ? 'Switch to light mode' : 'Switch to dark mode') | t" [attr.aria-label]="(isDarkMode ? 'Switch to light mode' : 'Switch to dark mode') | t">
-          <i class="fas" [class.fa-sun]="isDarkMode" [class.fa-moon]="!isDarkMode"></i>
+        <!-- What's new (new modules + tours) -->
+        <button type="button" class="hd-ibtn hd-wn" (click)="whatsNew.openPopup()"
+                [title]="whatsNewUnseen ? ('{n} new modules' | t:{ n: whatsNewUnseen }) : ('What\'s new' | t)"
+                [attr.aria-label]="'What\'s new' | t">
+          <i class="fas fa-wand-magic-sparkles"></i>
+          <span class="hd-count" *ngIf="whatsNewUnseen > 0">{{ whatsNewUnseen }}</span>
         </button>
+
+        <!-- Theme Picker -->
+        <div class="theme-picker-wrapper">
+          <button type="button" class="hd-ibtn hd-theme-btn" (click)="toggleThemePicker($event)"
+                  [title]="'Change theme' | t" [attr.aria-label]="'Change theme' | t"
+                  [class.open]="showThemePicker">
+            <!-- colour orb: painted live in the current theme's colours (--th-c1 / --th-c2 / --th-accent) -->
+            <span class="hd-orb" aria-hidden="true"><b></b><em></em><em></em><em></em></span>
+          </button>
+          <app-theme-studio *ngIf="showThemePicker" [@slideDown] (close)="showThemePicker = false"></app-theme-studio>
+        </div>
 
         <!-- Notifications -->
         <div class="notification-wrapper">
@@ -381,6 +404,9 @@
       <router-outlet></router-outlet>
     </main>
   </div>
+
+  <!-- Theme colour layer: recolours every page (Ocean / Royal / Glass and every Theme Studio theme) without touching each page's CSS -->
+  <div class="theme-tint" aria-hidden="true"></div>
 
   <!-- DPR AI Assistant — floating chat, available on every authenticated page -->
   <app-ai-assistant></app-ai-assistant>

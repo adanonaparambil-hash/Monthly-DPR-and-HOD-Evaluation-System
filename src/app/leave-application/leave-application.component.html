@@ -35,7 +35,7 @@
       </dl>
 
       <!-- approver: final approval after every handover -->
-      <div class="lv-me-appr">
+      <div class="lv-me-appr" data-tour="lv-approver">
         <div class="lv-me-appr-lbl">
           <span class="lv-sh-ic"><i class="fas fa-user-tie"></i></span>
           <div><b>Approver <span class="req">*</span></b><small>Your HOD gives the final approval</small></div>
@@ -44,8 +44,8 @@
           <label class="lv-sr" for="lv-approver">Approved by (HOD)</label>
           <div class="lv-select" [class.invalid]="show('approvedBy')">
             <select id="lv-approver" name="approvedBy" [(ngModel)]="approvedBy" [class.ph]="!approvedBy" [disabled]="approversState !== 'ready'">
-              <option value="" disabled>{{ approversState === 'loading' ? 'Loading approvers…' : approversState === 'error' ? 'Could not load approvers' : 'Select approver (HOD)' }}</option>
-              <option *ngFor="let o of approvers" [value]="o.value">{{ o.label }}</option>
+              <option value="" disabled>{{ approversState === 'loading' ? 'Loading approvers…' : approversState === 'error' ? 'Could not load approvers' : 'Select approver (HOD / site in-charge)' }}</option>
+              <option *ngFor="let o of approvers" [value]="o.value">{{ o.label }}{{ o.kind === 'SIC' ? ' · Site in-charge' : '' }}</option>
             </select>
             <i class="fas" [ngClass]="approversState === 'loading' ? 'fa-spinner fa-spin' : 'fa-chevron-down'"></i>
           </div>
@@ -54,11 +54,21 @@
         </div>
         <div class="lv-appr-who" *ngIf="approvedBy">
           <span class="lv-opt-av lg" [style.background]="avatarColor(approvedBy)">{{ initials(approverName) }}</span>
-          <div><b>{{ approverName }}</b><small>{{ approvedBy }} · HOD</small></div>
+          <div><b>{{ approverName }}</b><small>{{ approvedBy }} · {{ approverKind(approvedBy) }}</small></div>
           <i class="fas fa-circle-check"></i>
         </div>
       </div>
     </section>
+
+    <!-- editing an application nobody has acted on yet -->
+    <div class="lv-card lv-editbar" *ngIf="editLeaveId">
+      <span class="lv-sh-ic"><i class="fas" [ngClass]="editLoading ? 'fa-spinner fa-spin' : 'fa-pen-to-square'"></i></span>
+      <div>
+        <b>Editing application #{{ editLeaveId }}</b>
+        <small>Saving sends it for approval again. It can be edited only until the first approver acts on it.</small>
+      </div>
+      <button type="button" class="lv-btn ghost" (click)="cancelEdit()" [disabled]="saving"><i class="fas fa-xmark"></i> Cancel</button>
+    </div>
 
     <!-- ═══════════ Form ═══════════ -->
     <form class="lv-card lv-form" (ngSubmit)="save()" novalidate>
@@ -72,7 +82,7 @@
 
         <div class="lv-field">
           <span class="lv-lbl" id="lv-type-lbl">Leave type <span class="req">*</span></span>
-          <div class="lv-types" role="radiogroup" aria-labelledby="lv-type-lbl" [class.invalid]="show('leaveType')">
+          <div class="lv-types" data-tour="lv-type" role="radiogroup" aria-labelledby="lv-type-lbl" [class.invalid]="show('leaveType')">
             <button type="button" class="lv-type" *ngFor="let t of leaveTypes" role="radio"
                     [class.on]="leaveType === t.value" [attr.aria-checked]="leaveType === t.value" (click)="pickType(t.value)">
               <span class="lv-type-ic"><i class="fas" [ngClass]="t.icon"></i></span>
@@ -106,20 +116,20 @@
           </div>
         </div>
 
-        <div class="lv-row lv-row-dates">
+        <div class="lv-row lv-row-dates" data-tour="lv-dates">
           <div class="lv-field">
             <label for="lv-from">From date <span class="req">*</span></label>
-            <div class="lv-date" [class.invalid]="show('fromDate') || noticeError" [class.empty]="!fromDate">
+            <div class="lv-date" [class.invalid]="show('fromDate') || noticeError || backdateError" [class.empty]="!fromDate">
               <i class="far fa-calendar"></i>
-              <input id="lv-from" type="date" name="fromDate" [(ngModel)]="fromDate" [attr.min]="minFrom" [attr.max]="toDate || null">
+              <input id="lv-from" type="date" name="fromDate" [(ngModel)]="fromDate" [attr.min]="earliestFrom" [attr.max]="toDate || null">
             </div>
-            <small class="lv-err" *ngIf="show('fromDate') || noticeError">{{ show('fromDate') || 'Apply at least ' + typeDef?.noticeDays + ' days ahead — the earliest start is ' + minFromText + '.' }}</small>
+            <small class="lv-err" *ngIf="show('fromDate') || noticeError || backdateError">{{ show('fromDate') || (noticeError ? 'Apply at least ' + typeDef?.noticeDays + ' days ahead — the earliest start is ' + minFromText + '.' : 'Leave can start at most ' + backdateDays + ' days back — the earliest start is ' + backdateMinText + '.') }}</small>
           </div>
           <div class="lv-field">
             <label for="lv-to">To date <span class="req">*</span></label>
             <div class="lv-date" [class.invalid]="show('toDate') || dateOrderError" [class.empty]="!toDate">
               <i class="far fa-calendar"></i>
-              <input id="lv-to" type="date" name="toDate" [(ngModel)]="toDate" [attr.min]="fromDate || minFrom">
+              <input id="lv-to" type="date" name="toDate" [(ngModel)]="toDate" [attr.min]="fromDate || earliestFrom">
             </div>
             <small class="lv-err" *ngIf="show('toDate') || dateOrderError">{{ show('toDate') || 'The to date must be on or after the from date.' }}</small>
           </div>
@@ -134,8 +144,18 @@
             </output>
           </div>
         </div>
-      </section>
 
+        <div class="lv-row">
+          <div class="lv-field">
+            <label for="lv-contact">Contact number while on leave</label>
+            <input class="lv-input" type="tel" id="lv-contact" data-tour="lv-contact" name="contactNumber" [(ngModel)]="contactNumber"
+                   (ngModelChange)="contactTouched = true" [class.invalid]="contactShown" maxlength="20"
+                   placeholder="e.g. +968 9123 4567" autocomplete="tel">
+            <small class="lv-err" *ngIf="contactShown">{{ contactShown }}</small>
+            <small class="lv-note" *ngIf="!contactShown">From your profile. Change it if you will be on another number.</small>
+          </div>
+        </div>
+      </section>
       <!-- Air ticket: annual leave only -->
       <section class="lv-sec lv-sec-req" *ngIf="needsTicket">
         <div class="lv-sh">
@@ -169,7 +189,7 @@
       </section>
 
       <!-- Handover (optional): one card per person; each approves their own handover -->
-      <section class="lv-sec">
+      <section class="lv-sec" data-tour="lv-handover">
         <div class="lv-sec-top">
           <div class="lv-sh">
             <span class="lv-sh-ic"><i class="fas fa-people-arrows"></i></span>
@@ -312,7 +332,7 @@
       </section>
 
       <!-- Approval flow (bottom): handover people first, then the HOD -->
-      <section class="lv-sec lv-sec-flow">
+      <section class="lv-sec lv-sec-flow" data-tour="lv-flow">
         <div class="lv-flow" aria-label="Approval flow">
           <div class="lv-flow-head">
             <span class="lv-flow-ic"><i class="fas fa-route"></i></span>
@@ -361,10 +381,12 @@
         <i class="fas" [ngClass]="notice.kind === 'error' ? 'fa-circle-exclamation' : 'fa-circle-info'"></i><span>{{ notice.text }}</span>
       </div>
 
-      <div class="lv-actions">
-        <button type="button" class="lv-btn ghost" (click)="reset()" [disabled]="saving"><i class="fas fa-rotate-left"></i> Reset</button>
-        <button type="submit" class="lv-btn primary" [disabled]="saving">
-          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-paper-plane'"></i> {{ saving ? 'Submitting…' : 'Submit application' }}
+      <div class="lv-actions" data-tour="lv-submit">
+        <button type="button" class="lv-btn ghost" *ngIf="!editLeaveId" (click)="reset()" [disabled]="saving"><i class="fas fa-rotate-left"></i> Reset</button>
+        <button type="button" class="lv-btn ghost" *ngIf="editLeaveId" (click)="cancelEdit()" [disabled]="saving"><i class="fas fa-xmark"></i> Cancel</button>
+        <button type="submit" class="lv-btn primary" [disabled]="saving || editLoading">
+          <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : editLeaveId ? 'fa-floppy-disk' : 'fa-paper-plane'"></i>
+          {{ saving ? (editLeaveId ? 'Saving…' : 'Submitting…') : (editLeaveId ? 'Save changes' : 'Submit application') }}
         </button>
       </div>
     </form>
@@ -375,7 +397,7 @@
       <section class="lv-card lv-sum" aria-label="Application summary">
         <div class="lv-sum-head">
           <h2>Application summary</h2>
-          <span class="lv-chip">Draft</span>
+          <span class="lv-chip">{{ editLeaveId ? 'Editing' : 'Draft' }}</span>
         </div>
         <div class="lv-prog">
           <div class="lv-prog-top"><span>Required items</span><b>{{ requiredDone }} / {{ requiredTotal }}</b></div>
@@ -384,8 +406,8 @@
         <dl class="lv-sum-list">
           <div><dt>Leave type</dt><dd [class.empty]="!leaveType">{{ typeDef?.label || 'Not selected' }}</dd></div>
           <div><dt>Dates</dt><dd [class.empty]="!fromDate && !toDate" [class.bad]="dateOrderError || noticeError">{{ dateRange || 'Not selected' }}</dd></div>
-          <div *ngIf="needsTicket"><dt>Air ticket</dt><dd [class.empty]="!files.ticket" [title]="files.ticket?.name || ''">{{ files.ticket?.name || 'Not uploaded' }}</dd></div>
-          <div *ngIf="needsMedical"><dt>Medical certificate</dt><dd [class.empty]="!files.medical" [title]="files.medical?.name || ''">{{ files.medical?.name || 'Not uploaded' }}</dd></div>
+          <div *ngIf="needsTicket"><dt>Air ticket</dt><dd [class.empty]="!files.ticket && !existingFor('ticket')" [title]="files.ticket?.name || existingFor('ticket')?.name || ''">{{ files.ticket?.name || existingFor('ticket')?.name || 'Not uploaded' }}</dd></div>
+          <div *ngIf="needsMedical"><dt>Medical certificate</dt><dd [class.empty]="!files.medical && !existingFor('medical')" [title]="files.medical?.name || existingFor('medical')?.name || ''">{{ files.medical?.name || existingFor('medical')?.name || 'Not uploaded' }}</dd></div>
           <div><dt>Handover</dt><dd [class.empty]="!handoverNames.length" [title]="handoverNames.join(', ')">{{ handoverSummary || 'None (optional)' }}</dd></div>
           <div><dt>Approver</dt><dd [class.empty]="!approvedBy">{{ approverName || 'Not selected' }}</dd></div>
           <div><dt>Approvals</dt><dd>{{ handoverNames.length ? handoverNames.length + ' handover + HOD' : 'HOD' }}</dd></div>
@@ -395,11 +417,11 @@
       <aside class="lv-card lv-rules" aria-label="Leave rules">
         <h2>Leave rules</h2>
         <ul>
-          <li [class.on]="leaveType === 'ANNUAL'">
+          <li [class.on]="(typeDef?.ruleCode || leaveType) === 'ANNUAL'">
             <span class="lv-rules-ic"><i class="fas fa-umbrella-beach"></i></span>
             <div><b>Annual Leave</b><span>Apply 30 days in advance, upload your air ticket and add a handover person.</span></div>
           </li>
-          <li [class.on]="leaveType === 'SICK'">
+          <li [class.on]="(typeDef?.ruleCode || leaveType) === 'SICK'">
             <span class="lv-rules-ic"><i class="fas fa-notes-medical"></i></span>
             <div><b>Sick Leave</b><span>Upload a medical certificate.</span></div>
           </li>
@@ -419,12 +441,17 @@
 
 <!-- upload box, shared by the ticket, medical certificate and other attachment -->
 <ng-template #drop let-slot="slot" let-what="what">
+  <!-- editing: the document already stored stays unless a new PDF is chosen -->
+  <div class="lv-file lv-file-current" *ngIf="existingFor(slot) as d">
+    <span class="lv-file-ic"><i class="far fa-file-pdf"></i></span>
+    <span class="lv-file-tx"><b>{{ d.name }}</b><small>Current file — upload a new PDF below to replace it</small></span>
+  </div>
   <label class="lv-drop" *ngIf="!fileIn(slot)" [class.over]="dragSlot === slot" [class.invalid]="show(slot)"
          (dragover)="onDragOver(slot, $event)" (dragleave)="dragSlot = null" (drop)="onDrop(slot, $event)">
-    <input type="file" (change)="onFilePicked(slot, $event)" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+    <input type="file" (change)="onFilePicked(slot, $event)" accept=".pdf,application/pdf">
     <i class="fas fa-arrow-up-from-bracket"></i>
     <span><b>Click to upload</b> {{ what }} or drag and drop</span>
-    <small>PDF, JPG, PNG or Word · up to {{ maxFileMb }} MB</small>
+    <small>PDF only · up to {{ maxFileMb }} MB</small>
   </label>
   <div class="lv-file" *ngIf="fileIn(slot) as f">
     <span class="lv-file-ic"><i class="far fa-file-lines"></i></span>

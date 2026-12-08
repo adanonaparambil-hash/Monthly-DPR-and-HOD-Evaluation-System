@@ -1307,9 +1307,35 @@ export class EmergencyExitFormComponent implements OnInit {
   /** Earliest selectable Date of Departure — today (no past dates). */
   get departureMinDate(): string { return this.toInputDate(this.dateOnly(new Date())); }
 
-  /** Latest selectable Date of Departure — today + N WORKING days (Fri/Sat skipped). */
+  /**
+   * TEMPORARY (2026-11-18): every form type (Emergency, Planned, Resignation) may pick any date up to this day.
+   * Once today is past it, the normal working-day rule above applies again by itself — nothing to undo.
+   * Set to null to switch it off at once. Format 'YYYY-MM-DD'.
+   */
+  private readonly TEMP_DEPARTURE_UNTIL: string | null = '2026-11-28';
+
+  /** The temporary end date, when it is still in force and later than the normal rule; null otherwise. */
+  get tempDepartureUntil(): Date | null {
+    if (!this.TEMP_DEPARTURE_UNTIL) { return null; }
+    const t = new Date(this.TEMP_DEPARTURE_UNTIL + 'T00:00:00');
+    if (isNaN(t.getTime())) { return null; }
+    const normal = this.addWorkingDays(new Date(), this.maxAdvanceWorkingDays);
+    return t > normal ? t : null;
+  }
+  /** '28 Nov 2026' — for the hint texts while the temporary window is on. */
+  get tempDepartureUntilText(): string {
+    const t = this.tempDepartureUntil;
+    return t ? t.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+  }
+
+  /** Latest allowed Date of Departure: the temporary end date while it is on, else today + N WORKING days. */
+  private get latestDeparture(): Date {
+    return this.tempDepartureUntil ?? this.addWorkingDays(new Date(), this.maxAdvanceWorkingDays);
+  }
+
+  /** Latest selectable Date of Departure — today + N WORKING days (Fri/Sat skipped), or the temporary end date. */
   get departureMaxDate(): string {
-    return this.toInputDate(this.addWorkingDays(new Date(), this.maxAdvanceWorkingDays));
+    return this.toInputDate(this.latestDeparture);
   }
 
   /** Earliest selectable Date of Arrival — the chosen Date of Departure (or today). */
@@ -1340,7 +1366,8 @@ export class EmergencyExitFormComponent implements OnInit {
 
     const today = this.dateOnly(new Date());
     const allowance = this.maxAdvanceWorkingDays;
-    const latest = this.addWorkingDays(new Date(), allowance);
+    const latest = this.latestDeparture;
+    const temp = !!this.tempDepartureUntil;
 
     const label = this.formType === 'R' ? 'Last Working Date' : 'Date of Departure';
     const fmt = (d: Date) => d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -1350,7 +1377,9 @@ export class EmergencyExitFormComponent implements OnInit {
       Swal.fire({
         icon: 'warning',
         title: `Invalid ${label}`,
-        text: `${label} cannot be a past date. Please select today or a date within the next ${allowance} working days.`,
+        text: temp
+          ? `${label} cannot be a past date. Please select a date from today up to ${fmt(latest)}.`
+          : `${label} cannot be a past date. Please select today or a date within the next ${allowance} working days.`,
         confirmButtonColor: '#138271'
       });
       return false;
@@ -1361,7 +1390,9 @@ export class EmergencyExitFormComponent implements OnInit {
       Swal.fire({
         icon: 'warning',
         title: 'Too Far in Advance',
-        html: `${label} can be at most <b>${allowance} working days</b> from today `
+        html: temp
+          ? `${label} can be at most <b>${fmt(latest)}</b> for now.<br>Please choose a date up to <b>${fmt(latest)}</b>.`
+          : `${label} can be at most <b>${allowance} working days</b> from today `
             + `(Friday and Saturday are not counted).<br>`
             + `You can submit only up to <b>${fmt(latest)}</b> — please submit closer to the date.`,
         confirmButtonColor: '#138271'

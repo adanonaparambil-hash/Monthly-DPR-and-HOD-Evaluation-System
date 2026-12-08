@@ -1,10 +1,10 @@
-import { Component, OnInit, HostListener, OnDestroy, AfterViewInit, ElementRef, inject } from '@angular/core';
+import { Component, OnInit, HostListener, OnDestroy, AfterViewInit, ElementRef, NgZone, inject } from '@angular/core';
 import { homeRouteFor } from '../utils/home-route';
 import { CommonModule } from '@angular/common';
 import { Router, RouterOutlet, RouterLink, RouterLinkActive, NavigationEnd } from '@angular/router';
 import { trigger, transition, style, animate } from '@angular/animations';
 import { filter } from 'rxjs/operators';
-import { Theme } from '../services/theme';
+import { Theme, ThemeName } from '../services/theme';
 import { Api } from '../services/api';
 import { AuthService } from '../services/auth.service';
 import { SessionMonitorComponent } from '../components/session-monitor.component';
@@ -15,6 +15,12 @@ import { AiAssistantComponent } from '../ai-assistant/ai-assistant.component';
 import { CelebrationOverlayComponent } from '../components/celebration-overlay/celebration-overlay.component';
 import { I18nService } from '../i18n/i18n.service';
 import { TPipe } from '../i18n/t.pipe';
+import { WhatsNewComponent } from '../whats-new/whats-new.component';
+import { TourComponent } from '../whats-new/tour.component';
+import { WhatsNewService } from '../whats-new/whats-new.service';
+import { isLeaveOtUser } from '../guards/leave-ot-pilot';
+import { isDprHoursExceptionUser } from '../guards/dpr-hours-exception-access';
+import { ThemeStudioComponent } from '../components/theme-studio/theme-studio.component';
 
 /** Sidebar: menu-master name → Font Awesome icon (first match wins). */
 const NAV_ICONS: [RegExp, string][] = [
@@ -38,9 +44,9 @@ const NAV_COLORS = ['#34d399', '#38bdf8', '#818cf8', '#fbbf24', '#fb7185', '#a78
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SessionMonitorComponent, NoticePopupComponent, AiAssistantComponent, CelebrationOverlayComponent, TPipe],
+  imports: [CommonModule, RouterOutlet, RouterLink, RouterLinkActive, SessionMonitorComponent, NoticePopupComponent, AiAssistantComponent, CelebrationOverlayComponent, TPipe, WhatsNewComponent, TourComponent, ThemeStudioComponent],
   templateUrl: './layout.html',
-  styleUrls: ['./layout.css'],
+  styleUrls: ['./layout.css', './layout-theme-engine.css'],
   animations: [
     trigger('fadeIn', [
       transition(':enter', [
@@ -61,6 +67,7 @@ const NAV_COLORS = ['#34d399', '#38bdf8', '#818cf8', '#fbbf24', '#fb7185', '#a78
 })
 export class layout implements OnInit, OnDestroy, AfterViewInit {
   isDarkMode = false;
+  showThemePicker = false;
   showNotifications = false;
   showProfile = false;
   sidebarCollapsed = false;
@@ -72,19 +79,23 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
   isDPRMenuOpen = false;
   isApprovalsMenuOpen = false;
   isPastReportsMenuOpen = false;
-  /** Leave module menu items (Leave Approvals, Leave Application Report, Leave Application).
-   *  HIDDEN (2026-11-14): set true to show all three again — the pages and routes stay either way. */
-  readonly showLeaveMenus = false;
-  /** Staff OT Request (Form Services) and Staff OT Approvals (Approvals) — HIDDEN (2026-11-14); set true to show. NOTE: both pages still run on in-memory sample data
-   *  (no API behind them yet), so nothing entered there is saved. Pages and routes stay either way. */
-  readonly showOtMenus = false;
-  /** The two entry links Leave Application and Staff OT Request in Form Services — HIDDEN (2026-11-14).
-   *  To show them later, set these AND the flag above (showLeaveMenus / showOtMenus) to true. Pages and routes stay either way. */
-  readonly showLeaveApplicationMenu = false;
-  readonly showOtRequestMenu = false;
+  /** Leave + OT menus: live pilot users only for now — list / on-off switch in guards/leave-ot-pilot.ts */
+  readonly showLeaveMenus = isLeaveOtUser();
+  readonly showOtMenus = isLeaveOtUser();
+  readonly showLeaveApplicationMenu = true;
+  /** System Master → DPR Hours Exceptions: IT only for now (list in guards/dpr-hours-exception-access.ts; the database checks again) */
+  readonly showDprHoursException = isDprHoursExceptionUser();
+  readonly showOtRequestMenu = true;
+  /** Staff OT Approvals menu: HODs only (plus the Operations approvers who confirm HOD-approved OT).
+      Decided by the database (OtRequest/GetAccess → PKG_OTFORM: HOD master / TS_STAFF_OT_APPROVER), session 'H' as the fallback. */
+  otApprover = false;
+  get showOtApprovals(): boolean { return this.showOtMenus && (this.isHod || this.otApprover); }
   /** Arabic pilot: the EN / ع switch in the header. Set false to hide it (the app then stays English). */
   readonly showLangToggle = false;
   readonly i18n = inject(I18nService);
+  /** "What's new": new-module announcements + tours (content in whats-new/whats-new.data.ts) */
+  readonly whatsNew = inject(WhatsNewService);
+  get whatsNewUnseen(): number { return this.whatsNew.unseen.length; }
   isSystemMasterMenuOpen = false;
   isFormServicesMenuOpen = false;
   isDPROnlyMode = false; // New property to control DPR-only mode
@@ -328,6 +339,9 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
           (m.canView ?? 'Y') === 'Y' &&
           (m.isActive ?? 'Y') === 'Y'
         );
+
+        // What's new: announce only modules this user can open
+        this.whatsNew.setUser(String(userId), this.userMenus.map((m: any) => (m.menuUrl ?? '').toString()));
       },
       error: () => {
         // On error, default to no access (secure by default)
@@ -335,6 +349,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
         this.isWirReportUser = false;
         this.userMenus = [];
         this.menuTree = [];
+        this.whatsNew.setUser(String(userId), []);
       }
     });
   }
@@ -392,7 +407,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
     if (has('/past-reports', '/apr-past-reports', '/leave-report', '/form-requests')) { return ['Services', 'Past Reports']; }
     if (has('/exit-form', '/rejoining-form', '/byod-form', '/leave-application', '/ot-request')) { return ['Services', 'Form Services']; }
     if (has('/employee-directory')) { return ['Services', 'People']; }
-    if (has('/notice-management', '/hod-master', '/employee-master')) { return ['Admin', 'System Master']; }
+    if (has('/notice-management', '/hod-master', '/employee-master', '/dpr-hours-exception')) { return ['Admin', 'System Master']; }
     if (has('/profile')) { return ['Account']; }
     if (has('/qaqc-weekly')) { return ['Workspace', 'QA/QC']; }
     // menu-master pages: the group they sit under in the sidebar
@@ -413,6 +428,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
 
   ngAfterViewInit(): void {
     const root = this.hostEl.nativeElement as HTMLElement;
+    this.initNavSpotlight(root);
     const header = root.querySelector('.header') as HTMLElement | null;
     const box = root.querySelector('.layout-container') as HTMLElement | null;
     if (!header || !box || typeof ResizeObserver === 'undefined') { return; }
@@ -420,6 +436,102 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
     this.hdrObserver = new ResizeObserver(sync);
     this.hdrObserver.observe(header);
     sync();
+  }
+
+  // ── Sidebar spotlight: a soft light follows the pointer over the menu ────
+  // Runs outside Angular (no change detection per mouse move); only sets two
+  // CSS variables that .snav::before reads (layout-theme-engine.css).
+  private zone = inject(NgZone);
+  private navSpotOff?: () => void;
+
+  private initNavSpotlight(root: HTMLElement): void {
+    const nav = root.querySelector('.sidebar .snav') as HTMLElement | null;
+    const box = root.querySelector('.layout-container') as HTMLElement | null;
+    if (!nav) { return; }
+    const ITEMS = '.sn-item, .sn-leaf';
+    const motionOn = () => !!box && box.classList.contains('th-motion');
+    this.zone.runOutsideAngular(() => {
+      let frame = 0;
+      let hovered: HTMLElement | null = null;
+
+      // gliding highlight: one pill (.snav::after) slides to the hovered row
+      const place = (el: HTMLElement) => {
+        const r = nav.getBoundingClientRect();
+        const b = el.getBoundingClientRect();
+        nav.style.setProperty('--hl-y', `${b.top - r.top}px`);
+        nav.style.setProperty('--hl-x', `${b.left - r.left}px`);
+        nav.style.setProperty('--hl-w', `${b.width}px`);
+        nav.style.setProperty('--hl-h', `${b.height}px`);
+        nav.style.setProperty('--hl-r', el.classList.contains('sn-leaf') ? '10px' : '12px');
+      };
+      const move = (e: PointerEvent) => {
+        if (frame) { return; }
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          const r = nav.getBoundingClientRect();
+          nav.style.setProperty('--mx', `${e.clientX - r.left}px`);
+          nav.style.setProperty('--my', `${e.clientY - r.top}px`);
+          if (e.pointerType !== 'mouse') { return; }
+          const el = (e.target as Element | null)?.closest?.(ITEMS) as HTMLElement | null;
+          if (!el || !nav.contains(el)) { return; }
+          if (!nav.classList.contains('sn-hl-on')) {
+            nav.classList.add('sn-hl-jump');      // first placement: appear in place, no slide
+            place(el);
+            void nav.offsetWidth;
+            nav.classList.remove('sn-hl-jump');
+            nav.classList.add('sn-hl-on');
+          } else if (el !== hovered) {
+            place(el);
+          }
+          hovered = el;
+        });
+      };
+      const enter = () => nav.classList.add('sn-lit');
+      const leave = () => {
+        nav.classList.remove('sn-lit', 'sn-hl-on');
+        hovered = null;
+      };
+
+      // click ripple (inline styles: nodes made here carry no Angular style scope)
+      const down = (e: PointerEvent) => {
+        if (!motionOn()) { return; }
+        const el = (e.target as Element | null)?.closest?.(ITEMS) as HTMLElement | null;
+        if (!el || !nav.contains(el)) { return; }
+        const b = el.getBoundingClientRect();
+        const size = Math.max(b.width, b.height) * 2.2;
+        const ink = box!.classList.contains('th-ink-dark') ? 'rgba(15,23,42,0.14)' : 'rgba(255,255,255,0.3)';
+        const clip = document.createElement('span');
+        clip.setAttribute('aria-hidden', 'true');
+        clip.style.cssText = 'position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;';
+        const dot = document.createElement('span');
+        dot.style.cssText = `position:absolute;left:${e.clientX - b.left - size / 2}px;top:${e.clientY - b.top - size / 2}px;`
+          + `width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle, ${ink} 0, ${ink} 45%, transparent 70%);`;
+        clip.appendChild(dot);
+        el.prepend(clip);
+        const done = () => clip.remove();
+        if (typeof dot.animate === 'function') {
+          const a = dot.animate(
+            [{ transform: 'scale(0)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }],
+            { duration: 700, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+          a.onfinish = done;
+          a.oncancel = done;
+        } else {
+          setTimeout(done, 700);
+        }
+      };
+
+      nav.addEventListener('pointermove', move, { passive: true });
+      nav.addEventListener('pointerenter', enter);
+      nav.addEventListener('pointerleave', leave);
+      nav.addEventListener('pointerdown', down, { passive: true });
+      this.navSpotOff = () => {
+        nav.removeEventListener('pointermove', move);
+        nav.removeEventListener('pointerenter', enter);
+        nav.removeEventListener('pointerleave', leave);
+        nav.removeEventListener('pointerdown', down);
+        if (frame) { cancelAnimationFrame(frame); }
+      };
+    });
   }
 
   userProfile = {
@@ -459,6 +571,9 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
       return;
     }
 
+    // Each user keeps their own theme, custom themes and motion choice
+    this.themeService.bindUser(this.userSession?.empId ?? this.userSession?.employeeId ?? this.userSession?.userId);
+
     // Initialize current route immediately
     this.currentRoute = this.router.url;
     
@@ -478,6 +593,12 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
 
     // Load user menus to determine feature access (e.g. Purchase Dashboard)
     this.loadUserMenus();
+
+    // Who may see Approvals → Staff OT Approvals
+    this.api.GetOtAccess().subscribe({
+      next: (res: any) => { this.otApprover = !!res?.success && (res.data?.isHod === 'Y' || res.data?.isOps === 'Y'); },
+      error: () => { this.otApprover = false; }
+    });
 
     // Track route changes for page title
     this.router.events.pipe(
@@ -559,6 +680,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
 
   ngOnDestroy() {
     this.hdrObserver?.disconnect();
+    this.navSpotOff?.();
     // Clean up the polling interval
     if (this.notificationCountInterval) {
       clearInterval(this.notificationCountInterval);
@@ -625,6 +747,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
       '/notice-management': 'Communication Master',
       '/hod-master': 'HOD Master',
       '/employee-master': 'Employee Master',
+      '/dpr-hours-exception': 'DPR Hours Exceptions',
       '/rejoining-form': 'Rejoining Form',
       '/exit-form': 'Exit Form',
       '/byod-form': 'BYOD Form',
@@ -722,6 +845,23 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
     }
     
     return '';
+  }
+
+  get currentTheme(): ThemeName { return this.themeService.currentTheme; }
+  /** dark-theme / ocean-theme / … / th-custom / th-motion — from the theme engine. */
+  get themeClasses(): string[] { return this.themeService.layoutClasses; }
+
+  toggleThemePicker(event?: Event): void {
+    event?.stopPropagation();
+    this.showThemePicker = !this.showThemePicker;
+    this.showNotifications = false;
+    this.showProfile = false;
+  }
+
+  setTheme(name: ThemeName, event?: MouseEvent): void {
+    event?.stopPropagation();
+    this.themeService.setTheme(name, event ? { x: event.clientX, y: event.clientY } : undefined);
+    this.showThemePicker = false;
   }
 
   toggleTheme() {
@@ -1059,7 +1199,8 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
   }
 
   isSystemMasterRouteActive(): boolean {
-    return this.currentRoute.includes('/notice-management') || this.currentRoute.includes('/hod-master') || this.currentRoute.includes('/employee-master');
+    return this.currentRoute.includes('/notice-management') || this.currentRoute.includes('/hod-master') || this.currentRoute.includes('/employee-master')
+        || this.currentRoute.includes('/dpr-hours-exception');
   }
 
   // Update menu states based on current route
@@ -1188,6 +1329,11 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
     // Check if click is outside profile dropdown
     if (this.showProfile && !target.closest('.profile-wrapper')) {
       this.showProfile = false;
+    }
+
+    // Check if click is outside theme picker
+    if (this.showThemePicker && !target.closest('.theme-picker-wrapper')) {
+      this.showThemePicker = false;
     }
 
     // Close sidebar on mobile when clicking outside

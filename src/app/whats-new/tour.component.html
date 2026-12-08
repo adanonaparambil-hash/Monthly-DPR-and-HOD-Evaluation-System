@@ -1,0 +1,36 @@
+<ng-container *ngIf="tour">
+  <!-- loading the page -->
+  <div class="tr-wait" *ngIf="searching">
+    <i class="fas fa-spinner fa-spin"></i> Opening {{ tour.entry.title }}…
+    <button type="button" (click)="finish()">Cancel</button>
+  </div>
+
+  <ng-container *ngIf="!searching && hole && current as c">
+    <!-- shade around the highlight (four strips) — also blocks clicks on the page while the tour runs -->
+    <div class="tr-shade" (click)="next()" [style.top.px]="0" [style.left.px]="0" [style.right.px]="0" [style.height.px]="hole.top"></div>
+    <div class="tr-shade" (click)="next()" [style.top.px]="hole.top + hole.height" [style.left.px]="0" [style.right.px]="0" [style.bottom.px]="0"></div>
+    <div class="tr-shade" (click)="next()" [style.top.px]="hole.top" [style.left.px]="0" [style.width.px]="hole.left" [style.height.px]="hole.height"></div>
+    <div class="tr-shade" (click)="next()" [style.top.px]="hole.top" [style.left.px]="hole.left + hole.width" [style.right.px]="0" [style.height.px]="hole.height"></div>
+    <div class="tr-block" (click)="next()" [style.top.px]="hole.top" [style.left.px]="hole.left" [style.width.px]="hole.width" [style.height.px]="hole.height"></div>
+    <div class="tr-hole" [style.--c]="tour.entry.color"
+         [style.top.px]="hole.top" [style.left.px]="hole.left" [style.width.px]="hole.width" [style.height.px]="hole.height"></div>
+
+    <div class="tr-tip" role="dialog" aria-live="polite" [attr.aria-label]="c.step.title" [style.--c]="tour.entry.color"
+         [class.above]="!tip.below" [style.top.px]="tip.top" [style.left.px]="tip.left">
+      <div class="tr-top">
+        <span class="tr-ic"><i class="fas" [ngClass]="tour.entry.icon"></i></span>
+        <small>{{ tour.entry.title }} · {{ index + 1 }} / {{ steps.length }}</small>
+        <button type="button" class="tr-x" (click)="finish()" title="End the tour" aria-label="End the tour"><i class="fas fa-xmark"></i></button>
+      </div>
+      <b class="tr-title">{{ c.step.title }}</b>
+      <p>{{ c.step.text }}</p>
+      <div class="tr-bar"><i [style.width.%]="(index + 1) / steps.length * 100"></i></div>
+      <div class="tr-act">
+        <button type="button" class="tr-link" (click)="finish()">Skip tour</button>
+        <span class="tr-grow"></span>
+        <button type="button" class="tr-btn ghost" (click)="back()" [disabled]="index === 0" aria-label="Previous"><i class="fas fa-arrow-left"></i></button>
+        <button type="button" class="tr-btn primary" (click)="next()">{{ isLast ? 'Finish' : 'Next' }} <i class="fas" [ngClass]="isLast ? 'fa-check' : 'fa-arrow-right'"></i></button>
+      </div>
+    </div>
+  </ng-container>
+</ng-container>
