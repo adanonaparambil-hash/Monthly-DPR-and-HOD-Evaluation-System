@@ -191,6 +191,11 @@
           </div>
         </div>
 
+        <!-- Punch Details — every user sees own punches; HODs their departments; TM_PUNCH_VIEW_ALL everyone (PKG_PUNCH) -->
+        <a class="sn-item" routerLink="/punch-details" routerLinkActive="active" (click)="closeSidebarOnMobile()" [title]="'Punch Details' | t">
+          <span class="sn-ic" style="--c:#14b8a6"><i class="fas fa-fingerprint"></i></span><span class="sn-tx">{{ 'Punch Details' | t }}</span>
+        </a>
+
         <!-- Employee Directory — every user can look colleagues up -->
         <a class="sn-item" routerLink="/employee-directory" routerLinkActive="active" (click)="closeSidebarOnMobile()" [title]="'Employee Directory' | t">
           <span class="sn-ic" style="--c:#60a5fa"><i class="fas fa-address-book"></i></span><span class="sn-tx">{{ 'Employee Directory' | t }}</span>

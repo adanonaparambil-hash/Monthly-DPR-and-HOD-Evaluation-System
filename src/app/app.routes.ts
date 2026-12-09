@@ -84,6 +84,7 @@ export const routes: Routes = [
       { path: 'dpr-approval',        loadComponent: () => import('./dpr-approval/dpr-approval.component').then(m => m.DprApprovalComponent) },
       { path: 'chat',                loadComponent: () => import('./chat/chat.component').then(m => m.ChatComponent) },
       { path: 'my-task',             loadComponent: () => import('./my-task/my-task.component').then(m => m.MyTaskComponent) },
+      { path: 'punch-details',       loadComponent: () => import('./punch-details/punch-details.component').then(m => m.PunchDetailsComponent) },   // every user (access checked in PKG_PUNCH)
       { path: 'my-logged-hours',     loadComponent: () => import('./my-logged-hours/my-logged-hours').then(m => m.MyLoggedHoursComponent) },
       { path: 'log-analytics',       loadComponent: () => import('./log-analytics/log-analytics.component').then(m => m.LogAnalyticsComponent), canActivate: [LogAnalyticsGuard] },
       { path: 'ced-dpr-analytics',   loadComponent: () => import('./ced-dpr-analytics/ced-dpr-analytics.component').then(m => m.CedDprAnalyticsComponent), canActivate: [CedDprAnalyticsGuard] },

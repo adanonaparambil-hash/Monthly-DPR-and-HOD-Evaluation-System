@@ -1,5 +1,5 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpParams, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError, timeout } from 'rxjs/operators';
 import { environment } from '../../environments/environment';
@@ -1084,6 +1084,31 @@ export class Api {
   getQaqcDrill(request: QaqcDrillRequest): Observable<any> {
     return this.http.post(`${this.apiUrl}/QAQC/GetQaqcDrill`, request)
       .pipe(catchError(this.handleError));
+  }
+
+
+  // ── Punch Details (/punch-details) — api/Punch (PKG_PUNCH) ────────────────
+  // The viewer is the signed-in user (token); who may see whom is checked in the database.
+  getPunchAccess(): Observable<any> {
+    return this.http.get(`${this.apiUrl}/Punch/GetAccess`).pipe(catchError(this.handleError));
+  }
+
+  searchPunchEmployees(request: { text?: string | null; department?: string | null; includeInactive?: boolean }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/Punch/SearchEmployees`, request).pipe(catchError(this.handleError));
+  }
+
+  getPunchMonth(request: { employeeId?: string | null; year: number; month: number }): Observable<any> {
+    return this.http.post(`${this.apiUrl}/Punch/GetMonth`, request).pipe(catchError(this.handleError));
+  }
+
+  /** Excel of one employee's month. A refusal comes back as a JSON blob ({ message }). */
+  exportPunchMonth(request: { employeeId?: string | null; year: number; month: number }): Observable<HttpResponse<Blob>> {
+    return this.http.post(`${this.apiUrl}/Punch/ExportMonth`, request, { responseType: 'blob', observe: 'response' });
+  }
+
+  /** Excel of a whole department (HOD of it, or a view-all user). */
+  exportPunchDepartment(request: { department: string; year: number; month: number }): Observable<HttpResponse<Blob>> {
+    return this.http.post(`${this.apiUrl}/Punch/ExportDepartment`, request, { responseType: 'blob', observe: 'response' });
   }
 
 }

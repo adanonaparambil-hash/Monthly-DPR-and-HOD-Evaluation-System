@@ -1,0 +1,419 @@
+<div class="pd" [class.dk]="dark" [class.calm]="!motion">
+
+  <!-- shared chart gradients -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="pdLine" x1="0" x2="1"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
+      <linearGradient id="pdFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6366f1" stop-opacity=".2"/><stop offset="1" stop-color="#6366f1" stop-opacity="0"/></linearGradient>
+      <linearGradient id="pdRingG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".6" stop-color="#a855f7"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
+      <linearGradient id="pdBar" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#6366f1"/><stop offset="1" stop-color="#a78bfa"/></linearGradient>
+      <linearGradient id="pdBarL" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#fcd34d"/></linearGradient>
+    </defs>
+  </svg>
+
+  <!-- ═══════════ HEADER BAR ═══════════ -->
+  <header class="pd-card pd-head" style="--k:0">
+    <div class="pd-who">
+      <div class="pd-ava"><span>{{ initials(data?.employee?.employeeName || viewerName) }}</span><i *ngIf="isLive" title="On site now"></i></div>
+      <div class="pd-who-t">
+        <div class="pd-name" role="heading" aria-level="1">{{ whoName || 'Punch details' }}</div>
+        <div class="pd-meta">
+          <span *ngIf="data as d">{{ deptName(d.employee.department) }}<ng-container *ngIf="d.employee.designation"> · {{ title(d.employee.designation) }}</ng-container></span>
+          <span class="pd-chip" *ngIf="data as d"><i class="fas fa-id-badge"></i>{{ d.employee.empId }}</span>
+          <span class="pd-chip" *ngIf="topSite"><i class="fas fa-location-dot"></i>{{ topSite }}</span>
+          <span class="pd-chip v" *ngIf="viewingOther"><i class="fas fa-eye"></i>Viewing</span>
+        </div>
+      </div>
+    </div>
+    <span class="pd-sp"></span>
+    <div class="pd-ctrls">
+      <div class="pd-month" role="group" aria-label="Month">
+        <button class="pd-arrow" (click)="shift(-1)" aria-label="Previous month"><i class="fas fa-chevron-left"></i></button>
+        <div class="pd-pills" [class.none]="monthIdx < 0" [style.--i]="monthIdx" [style.--n]="quick.length">
+          <span class="pd-glide" aria-hidden="true"></span>
+          <button *ngFor="let q of quick; trackBy: trackIdx" [class.on]="q.y === y && q.m === m" [attr.aria-pressed]="q.y === y && q.m === m" (click)="pick(q.y, q.m)">{{ q.t }}</button>
+        </div>
+        <span class="pd-mchip" *ngIf="monthIdx < 0">{{ monthShort }}</span>
+        <button class="pd-arrow" (click)="shift(1)" [disabled]="!canNext" aria-label="Next month"><i class="fas fa-chevron-right"></i></button>
+      </div>
+      <button class="pd-btn" *ngIf="viewingOther" (click)="backToMe()"><i class="fas fa-rotate-left"></i><span>My punches</span></button>
+      <button class="pd-btn pd-find" *ngIf="canSearch" (click)="openPal()"><i class="fas fa-magnifying-glass"></i><span>Search employee</span><kbd>Ctrl K</kbd></button>
+      <button class="pd-btn" *ngIf="canExportDept && data as d" (click)="exportDept()" [disabled]="!!exporting" [title]="'Every employee of ' + d.employee.department">
+        <i class="fas" [class.fa-users]="exporting !== 'dept'" [class.fa-spinner]="exporting === 'dept'" [class.fa-spin]="exporting === 'dept'"></i><span>{{ deptName(d.employee.department) }} report</span>
+      </button>
+      <button class="pd-pbtn" *ngIf="data" (click)="exportMonth()" [disabled]="!!exporting">
+        <i class="fas" [class.fa-file-excel]="exporting !== 'me'" [class.fa-spinner]="exporting === 'me'" [class.fa-spin]="exporting === 'me'"></i><span>Export Excel</span>
+      </button>
+    </div>
+    <div class="pd-load" *ngIf="loading" aria-hidden="true"><i></i></div>
+  </header>
+
+  <!-- error -->
+  <div class="pd-card pd-msg" *ngIf="error && !loading && !data">
+    <i class="fas fa-triangle-exclamation"></i><b>Could not show punches</b><small>{{ error }}</small>
+    <button class="pd-btn" (click)="load()"><i class="fas fa-rotate-right"></i>Try again</button>
+  </div>
+
+  <!-- skeleton -->
+  <div class="pd-kpis pd-skel" *ngIf="loading && !data" aria-label="Loading punches"><i *ngFor="let k of [0,1,2,3,4]"></i></div>
+
+  <!-- ═══════════ KPI ROW ═══════════ -->
+  <div class="pd-kpis" *ngIf="data as d" [class.busy]="loading">
+    <article class="pd-card pd-kpi pd-kw" style="--k:1">
+      <div class="pd-mring">
+        <svg viewBox="0 0 170 170" aria-hidden="true">
+          <circle class="t" cx="85" cy="85" r="72"/>
+          <circle class="f" cx="85" cy="85" r="72" [style.stroke-dashoffset]="ringOff"/>
+        </svg>
+        <span class="num">{{ ct(workedPct) }}<small>%</small></span>
+      </div>
+      <div class="pd-kt">
+        <span class="pd-kl">Worked{{ isCurrentMonth ? ' so far' : '' }}</span>
+        <b class="pd-kv num" [attr.aria-label]="dur(d.summary.workedMinutes) + ' hours worked'">{{ hours(ct(d.summary.workedMinutes)) }}<small>h</small> {{ mins(ct(d.summary.workedMinutes)) }}<small>m</small></b>
+        <span class="pd-ks">of {{ dur(d.summary.expectedHours * 60) }} target · {{ d.summary.dailyTarget }}h × {{ d.summary.workingDays }} days</span>
+        <span class="pd-delta" *ngIf="delta as dl" [class.down]="!dl.up">
+          <i class="fas" [class.fa-arrow-trend-up]="dl.up" [class.fa-arrow-trend-down]="!dl.up"></i>{{ dl.pct }}% {{ dl.up ? 'more' : 'less' }} than {{ d.summary.prevUpToDay ? '1–' + d.summary.prevUpToDay + ' ' + prevMonthName.slice(0,3) : prevMonthName }}
+        </span>
+      </div>
+    </article>
+
+    <button class="pd-card pd-kpi" style="--k:2;--c:#16a34a;--t:#dcfce7" (click)="setFilter(filter === 'ok' ? 'all' : 'ok')" [class.on]="filter === 'ok'">
+      <span class="pd-kh"><span class="ic"><i class="fas fa-calendar-check"></i></span><span class="pd-kl">Days present</span></span>
+      <b class="pd-kv num">{{ ct(d.summary.daysPresent) }}<small>/{{ d.summary.workingDays }}</small></b>
+      <span class="pd-ks">{{ d.summary.leaveDays }} on leave</span>
+    </button>
+    <article class="pd-card pd-kpi" style="--k:3;--c:#4f46e5;--t:#e0e7ff">
+      <span class="pd-kh"><span class="ic"><i class="fas fa-arrow-right-to-bracket"></i></span><span class="pd-kl">Average first in</span></span>
+      <b class="pd-kv num">{{ hm(d.summary.avgFirstInMinute) }}</b>
+      <span class="pd-ks" [class.warn]="d.summary.lateDays > 0">{{ d.summary.lateDays ? d.summary.lateDays + ' late arrival' + (d.summary.lateDays === 1 ? '' : 's') : 'never late' }}</span>
+    </article>
+    <article class="pd-card pd-kpi" style="--k:4;--c:#9333ea;--t:#f3e8ff">
+      <span class="pd-kh"><span class="ic"><i class="fas fa-bolt"></i></span><span class="pd-kl">Off-day work</span></span>
+      <b class="pd-kv num">{{ dur(ct(d.summary.extraMinutes)) }}</b>
+      <span class="pd-ks">{{ d.summary.extraDays }} day{{ d.summary.extraDays === 1 ? '' : 's' }} on weekly off / holiday</span>
+    </article>
+    <button class="pd-card pd-kpi" style="--k:5;--c:#e11d48;--t:#ffe4e6" (click)="setFilter(filter === 'issue' ? 'all' : 'issue')" [class.on]="filter === 'issue'" [class.zero]="!d.summary.issueDays">
+      <span class="pd-kh"><span class="ic"><i class="fas" [class.fa-triangle-exclamation]="d.summary.issueDays" [class.fa-check]="!d.summary.issueDays"></i></span><span class="pd-kl">Need correction</span></span>
+      <b class="pd-kv num">{{ ct(d.summary.issueDays) }}</b>
+      <span class="pd-ks">{{ d.summary.issueDays ? 'tap to show these days' : 'all days are fine' }}</span>
+    </button>
+  </div>
+
+  <!-- ═══════════ MONTH + SIDE ═══════════ -->
+  <div class="pd-board" *ngIf="data as d" [class.busy]="loading">
+
+    <section class="pd-card pd-main" style="--k:6">
+      <div class="pd-mh">
+        <div class="pd-mt">
+          <div class="pd-month-t" role="heading" aria-level="2">{{ monthName }} <span>{{ y }}</span></div>
+          <p>{{ d.summary.workingDays }} working days · {{ d.summary.totalPunches }} punches<ng-container *ngIf="pulseStats.streak"> · {{ pulseStats.streak }}-day clean streak</ng-container></p>
+        </div>
+        <span class="pd-sp"></span>
+        <div class="pd-pills soft vw" [style.--i]="viewIdx" style="--n:3" role="group" aria-label="View">
+          <span class="pd-glide" aria-hidden="true"></span>
+          <button [class.on]="view === 'c'" [attr.aria-pressed]="view === 'c'" (click)="setView('c')"><i class="fas fa-calendar-days"></i><span>Calendar</span></button>
+          <button [class.on]="view === 'g'" [attr.aria-pressed]="view === 'g'" (click)="setView('g')"><i class="fas fa-chart-gantt"></i><span>Timeline</span></button>
+          <button [class.on]="view === 't'" [attr.aria-pressed]="view === 't'" (click)="setView('t')"><i class="fas fa-table-list"></i><span>Table</span></button>
+        </div>
+        <div class="pd-pills soft fl" [style.--i]="filterIdx" style="--n:3" role="group" aria-label="Filter days">
+          <span class="pd-glide" aria-hidden="true"></span>
+          <button [class.on]="filter === 'all'" [attr.aria-pressed]="filter === 'all'" (click)="setFilter('all')">All <span class="n">{{ d.days.length }}</span></button>
+          <button [class.on]="filter === 'issue'" [attr.aria-pressed]="filter === 'issue'" (click)="setFilter('issue')">Issues <span class="n">{{ issues.length }}</span></button>
+          <button [class.on]="filter === 'ok'" [attr.aria-pressed]="filter === 'ok'" (click)="setFilter('ok')">Complete <span class="n">{{ countOk }}</span></button>
+        </div>
+      </div>
+
+      <!-- calendar board -->
+      <div class="pd-calwrap" *ngIf="view === 'c'">
+        <div class="pd-dow" aria-hidden="true"><span *ngFor="let w of dowsLong">{{ w }}</span></div>
+        <div class="pd-cal">
+          <ng-container *ngFor="let c of cal; let k = index; trackBy: trackIdx">
+            <div class="pad" *ngIf="c.pad" aria-hidden="true"></div>
+            <button *ngIf="!c.pad && c.d as x" type="button" class="dc" [style.--k]="k" [style.--c]="st[x.status].c" [style.--b]="st[x.status].b"
+                    [class.w]="x.punchCount > 0" [class.ok]="x.status === 'OK'" [class.ot]="x.status === 'EXTRA'" [class.bad]="x.needsAttention"
+                    [class.lv]="x.status === 'LEAVE'" [class.hol]="x.status === 'HOLIDAY'" [class.off]="x.status === 'OFF' || x.status === 'NA'"
+                    [class.td]="x.isToday" [class.live]="isOpen(x)" [class.dim]="dim(x)"
+                    (click)="openDay(x)" [attr.aria-label]="dateLong(x.date) + ', ' + st[x.status].label + (x.workedMinutes ? ', ' + dur(x.workedMinutes) + ' hours' : '')">
+              <span class="top">
+                <b class="dn num">{{ c.n }}</b><span class="wd">{{ x.dayName | slice:0:3 }}</span>
+                <span class="pd-sp"></span>
+                <i class="late" *ngIf="x.isLate" title="Late arrival"></i>
+                <span class="okm" *ngIf="x.status === 'OK'" title="Complete"><i class="fas fa-check"></i></span>
+                <span class="ch" *ngIf="x.punchCount > 0 && x.status !== 'OK'"><i class="pulse" *ngIf="isOpen(x)"></i>{{ stShort[x.status] }}</span>
+              </span>
+              <ng-container *ngIf="x.punchCount > 0; else nopunch">
+                <b class="hr num">{{ dur(dayWorked(x)) }}<small>h</small></b>
+                <span class="tm num">{{ x.firstIn?.slice(0,5) }}<ng-container *ngIf="isOpen(x)"> – now</ng-container><ng-container *ngIf="!isOpen(x) && x.punchCount > 1"> – {{ x.lastOut?.slice(0,5) }}</ng-container></span>
+                <span class="mt"><i *ngFor="let s of segs.get(x.date)" [ngClass]="s.cls" [style.left.%]="s.l" [style.width.%]="s.w"></i></span>
+              </ng-container>
+              <ng-template #nopunch><span class="nt"><i class="fas" [ngClass]="dayIcon(x)"></i><span>{{ dayNote(x) }}</span></span></ng-template>
+            </button>
+            <div *ngIf="!c.pad && !c.d" class="dc fut" aria-hidden="true"><span class="top"><b class="dn num">{{ c.n }}</b></span></div>
+          </ng-container>
+        </div>
+        <div class="pd-legend">
+          <span><i class="sw" style="--c:linear-gradient(90deg,#6366f1,#a855f7)"></i>Worked</span>
+          <span><i class="sw" style="--c:#a855f7"></i>Off-day work</span>
+          <span><i class="sw" style="--c:repeating-linear-gradient(45deg,#f43f5e 0 3px,#ffe4e6 3px 6px)"></i>Punch missing</span>
+          <span><i class="sw dot" style="--c:#f59e0b"></i>Late</span>
+          <span class="pd-sp"></span>
+          <span class="pd-muted">Tap a day to see every punch</span>
+        </div>
+      </div>
+
+      <!-- timeline / table -->
+      <div class="pd-alt" *ngIf="view !== 'c'">
+      <ng-container *ngIf="view === 'g'">
+        <div class="pd-rowsbox" #rowsBox (mousemove)="onRowsMove($event, rowsBox)" (mouseleave)="xh = null">
+          <div class="pd-rows">
+            <div class="pd-axis" aria-hidden="true"><span></span><div class="ax"><span *ngFor="let a of axis" [style.left.%]="a.l">{{ a.t }}</span></div><span></span></div>
+            <div class="pd-row" *ngFor="let x of shown; let k = index; trackBy: trackDay" [style.--k]="k"
+                 [class.today]="x.isToday" [class.off]="x.punchCount === 0 && !x.isWorkingDay || x.status === 'LEAVE' || x.status === 'NA'"
+                 [class.bad]="x.needsAttention" [style.--c]="st[x.status].c"
+                 (click)="openDay(x)" (keydown.enter)="openDay(x)" tabindex="0" role="button" [attr.aria-label]="dateLong(x.date) + ', ' + st[x.status].label">
+              <div class="d"><b class="num">{{ x.day < 10 ? '0' + x.day : x.day }}</b><small>{{ x.dayName | slice:0:3 }}</small></div>
+              <div class="pd-tk">
+                <i class="s" *ngFor="let s of segs.get(x.date)" [ngClass]="s.cls" [style.left.%]="s.l" [style.width.%]="s.w"></i>
+                <span class="note" *ngIf="x.punchCount === 0">
+                  {{ x.status === 'HOLIDAY' ? (x.holidayName || 'Holiday') : x.status === 'NOPUNCH' ? 'No punch recorded' : st[x.status].label }}
+                </span>
+              </div>
+              <div class="h">
+                <span class="num">{{ x.punchCount ? dur(x.workedMinutes) : '' }}</span>
+                <span class="st" [style.--c]="st[x.status].c" [title]="st[x.status].label">
+                  <i class="fas" [ngClass]="{'fa-check': st[x.status].icon==='check','fa-exclamation': st[x.status].icon==='alert','fa-minus': st[x.status].icon==='minus','fa-xmark': st[x.status].icon==='x','fa-clock': st[x.status].icon==='clock','fa-bolt': st[x.status].icon==='zap'}"></i>
+                </span>
+              </div>
+            </div>
+            <div class="pd-empty" *ngIf="!shown.length"><i class="fas fa-circle-check"></i>{{ filter === 'issue' ? 'No days need correction' : 'No complete days yet' }}</div>
+          </div>
+          <div class="pd-xh" *ngIf="xh" [style.left.px]="xh.x"><span>{{ xh.t }}</span></div>
+        </div>
+      </ng-container>
+
+      <div class="pd-tblwrap" *ngIf="view === 't'">
+        <table class="pd-table">
+          <thead><tr><th>Date</th><th>Status</th><th>Punches</th><th>Worked</th><th>Possible</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let x of shown; let k = index; trackBy: trackDay" (click)="openDay(x)" [class.today]="x.isToday" [style.--k]="k">
+              <td><b>{{ dateShort(x.date) }}</b><small *ngIf="x.holidayName"><br>{{ x.holidayName }}</small></td>
+              <td><span class="pd-badge" [style.--c]="st[x.status].c" [style.--b]="st[x.status].b">{{ st[x.status].label }}</span><span class="pd-late" *ngIf="x.isLate">Late</span></td>
+              <td><span class="pd-pc" *ngFor="let p of x.punches" [class.out]="p.kind === 'OUT'">{{ p.time.slice(0,5) }}</span><span class="pd-muted" *ngIf="!x.punchCount">—</span></td>
+              <td class="num"><b>{{ x.punchCount ? dur(x.workedMinutes) : '—' }}</b></td>
+              <td class="num">{{ x.punchCount >= 2 ? dur(x.possibleMinutes) : '—' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="pd-empty" *ngIf="!shown.length">Nothing here.</div>
+      </div>
+        <div class="pd-legend">
+          <span><i class="sw" style="--c:linear-gradient(90deg,#6366f1,#a855f7)"></i>Worked</span>
+          <span><i class="sw" style="--c:#a855f7"></i>Off-day work</span>
+          <span><i class="sw" style="--c:repeating-linear-gradient(45deg,#f43f5e 0 3px,#ffe4e6 3px 6px)"></i>Punch missing</span>
+          <span><i class="sw" style="--c:linear-gradient(90deg,#6366f1,#f59e0b)"></i>On site now</span>
+          <span class="pd-sp"></span>
+          <span class="pd-muted">Possible = last − first − {{ d.summary.lunchMinutes }} min lunch</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="pd-rail" aria-label="Today and issues">
+      <!-- today / latest day -->
+      <section class="pd-card pd-today" style="--k:7">
+        <div class="pd-ch">
+          <span class="pd-ico" style="--c:#0891b2;--t:#cffafe"><i class="fas fa-fingerprint"></i></span>
+          <div class="pd-cht"><div class="pd-h2">{{ focus?.isToday ? 'Today' : 'Latest day' }}</div><p *ngIf="focus">{{ dateShort(focus.date) }}</p></div>
+          <span class="pd-sp"></span>
+          <span class="pd-live" *ngIf="isLive"><i></i>On site</span>
+          <span class="pd-badge" *ngIf="focus && !isLive" [style.--c]="st[focus.status].c" [style.--b]="st[focus.status].b">{{ stShort[focus.status] }}</span>
+        </div>
+        <ng-container *ngIf="focus && ring as r; else noDay">
+          <div class="pd-todayv">
+            <b class="num clk" *ngIf="isLive" #clock></b>
+            <b class="num" *ngIf="!isLive">{{ dur(r.worked) }}</b>
+            <span>of {{ dur(r.target) }}</span>
+          </div>
+          <div class="pd-tbar"><i [style.width.%]="r.f1 * 100"></i></div>
+          <div class="pd-tsub"><span>On site {{ dur(r.site) }}</span><span>{{ (r.f1 * 100) | number:'1.0-0' }}% of the day</span></div>
+          <div class="pd-steps">
+            <div class="pd-step" *ngFor="let p of focus.punches; let i = index" [style.--k]="i" [class.out]="p.kind === 'OUT'">
+              <span class="ic"><i class="fas" [class.fa-arrow-right-to-bracket]="p.kind === 'IN'" [class.fa-arrow-right-from-bracket]="p.kind === 'OUT'"></i></span>
+              <b class="num">{{ p.time.slice(0,5) }}</b><small>{{ p.kind === 'IN' ? 'In' : 'Out' }} · M{{ p.machineId }}</small>
+              <span class="tag num" *ngIf="stint(focus, i) as g">+{{ dur(g) }}</span>
+            </div>
+            <div class="pd-step wait" *ngIf="isLive"><span class="ic"><i class="fas fa-ellipsis"></i></span><b>--:--</b><small>Waiting for out</small></div>
+            <div class="pd-step wait" *ngIf="focus.punchCount === 0"><span class="ic"><i class="fas fa-fingerprint"></i></span><b>--:--</b><small>No punch yet</small></div>
+          </div>
+          <button class="pd-link" (click)="openDay(focus)">Day details<i class="fas fa-arrow-right"></i></button>
+        </ng-container>
+        <ng-template #noDay><div class="pd-empty"><i class="fas fa-fingerprint"></i>No punches in {{ monthName }}</div></ng-template>
+      </section>
+
+      <!-- needs attention -->
+      <section class="pd-card pd-attcard" style="--k:8">
+        <div class="pd-ch">
+          <span class="pd-ico" style="--c:#e11d48;--t:#ffe4e6"><i class="fas fa-bell"></i></span>
+          <div class="pd-cht"><div class="pd-h2">Needs attention</div><p>{{ issues.length ? 'tap a day to see its punches' : 'nothing to fix' }}</p></div>
+          <span class="pd-sp"></span>
+          <span class="pd-count" [class.ok]="!issues.length">{{ issues.length }}</span>
+        </div>
+        <div class="pd-att">
+          <button class="it" *ngFor="let x of issues; let k = index; trackBy: trackDay" (click)="openDay(x)" [style.--c]="st[x.status].c" [style.--k]="k">
+            <span class="dd"><b>{{ x.day }}</b><small>{{ x.dayName | slice:0:3 }}</small></span>
+            <span class="tx"><b>{{ st[x.status].label }}</b><small>{{ x.punchCount ? times(x) : 'Nothing recorded' }}</small></span>
+            <span class="fx"><i class="fas fa-chevron-right"></i></span>
+          </button>
+          <div class="pd-allgood" *ngIf="!issues.length"><i class="fas fa-check"></i>All days complete</div>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- ═══════════ INSIGHTS ═══════════ -->
+  <div class="pd-grid" *ngIf="data as d" [class.busy]="loading">
+    <!-- ═══ hours per day ═══ -->
+    <section class="pd-card s-area" style="--k:9">
+      <div class="pd-ch">
+        <span class="pd-ico" style="--c:#059669;--t:#d1fae5"><i class="fas fa-chart-area"></i></span>
+        <div class="pd-cht"><div class="pd-h2">Hours per day</div><p>days with punches</p></div>
+        <span class="pd-sp"></span>
+        <div class="pd-lg"><span><i class="dot" style="--c:#10b981"></i>Working day</span><span><i class="dot" style="--c:#8b5cf6"></i>Off day</span></div>
+      </div>
+      <div class="pd-area" #areaBox>
+        <div class="pd-area-plot">
+          <svg [attr.viewBox]="'0 0 ' + area.w + ' ' + area.h" [attr.width]="area.w" [attr.height]="area.h" role="img" aria-label="Hours worked per day">
+            <g *ngFor="let g of area.grid"><line class="tg" [attr.x1]="30" [attr.x2]="area.w - 10" [attr.y1]="g.y" [attr.y2]="g.y"/><text class="tl" x="0" [attr.y]="g.y + 4">{{ g.t }}</text></g>
+            <path class="fl" [attr.d]="area.fill"/>
+            <path class="ln" [attr.d]="area.line"/>
+            <circle *ngFor="let p of area.pts; let j = index; trackBy: trackIdx" class="pt" [class.ot]="p.d.status === 'EXTRA'" [attr.cx]="p.x" [attr.cy]="p.y" r="4.5" [style.--j]="j"
+                    (mouseenter)="showHov($event, p)" (mouseleave)="hov = null" (click)="openDay(p.d)"/>
+            <text *ngFor="let x of area.xl" class="tl" [attr.x]="x.x" [attr.y]="area.h - 4" text-anchor="middle">{{ x.t }}</text>
+          </svg>
+          <div class="hov" *ngIf="hov" [style.left.px]="hov.x" [style.top.px]="hov.y">{{ hov.t }}<small>{{ hov.s }}</small></div>
+          <div class="pd-empty abs" *ngIf="!area.pts.length">No punches this month</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ arrival ═══ -->
+    <section class="pd-card s-arr" style="--k:10">
+      <div class="pd-ch">
+        <span class="pd-ico" style="--c:#d97706;--t:#fef3c7"><i class="fas fa-sun"></i></span>
+        <div class="pd-cht"><div class="pd-h2">Arrival time</div><p>first punch each working day</p></div>
+        <span class="pd-sp"></span>
+        <span class="pd-badge" style="--c:#b45309;--b:#fef3c7">Late after {{ d.summary.lateAfter }}</span>
+      </div>
+      <div class="pd-arr" #arrBox>
+        <svg [attr.viewBox]="'0 0 ' + arr.w + ' ' + arr.h" [attr.width]="arr.w" [attr.height]="arr.h" role="img" aria-label="First punch-in time per working day">
+          <g *ngFor="let g of arr.grid"><line class="gl" x1="40" [attr.x2]="arr.w - 8" [attr.y1]="g.y" [attr.y2]="g.y"/><text class="tl" x="0" [attr.y]="g.y + 4">{{ g.t }}</text></g>
+          <rect *ngFor="let b of arr.bars; let j = index; trackBy: trackIdx" class="b" [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.w" [attr.height]="b.h" rx="5"
+                [attr.fill]="b.late ? 'url(#pdBarL)' : 'url(#pdBar)'" [style.--j]="j" (click)="openDay(b.d)">
+            <title>{{ dateShort(b.d.date) }} · first in {{ b.d.firstIn }}</title>
+          </rect>
+          <line class="t8" x1="40" [attr.x2]="arr.w - 8" [attr.y1]="arr.lateY" [attr.y2]="arr.lateY"/>
+          <text class="lb" [attr.x]="arr.w - 8" [attr.y]="arr.lateY - 6" text-anchor="end">{{ d.summary.lateAfter }}</text>
+          <text *ngFor="let x of arr.xl" class="tl" [attr.x]="x.x" [attr.y]="arr.h - 4" text-anchor="middle">{{ x.t }}</text>
+        </svg>
+        <div class="pd-empty abs" *ngIf="!arr.bars.length">No working-day punches yet</div>
+      </div>
+      <div class="pd-stats3">
+        <div style="--c:#059669"><small>Earliest</small><b class="num">{{ arrStats.e }}</b></div>
+        <div style="--c:#0284c7"><small>Usual</small><b class="num">{{ arrStats.u }}</b></div>
+        <div style="--c:#d97706"><small>Latest</small><b class="num">{{ arrStats.l }}</b></div>
+      </div>
+    </section>
+
+    <!-- ═══ machines ═══ -->
+    <section class="pd-card s-mac" style="--k:11">
+      <div class="pd-ch">
+        <span class="pd-ico" style="--c:#7c3aed;--t:#ede9fe"><i class="fas fa-location-dot"></i></span>
+        <div class="pd-cht"><div class="pd-h2">Where {{ viewingOther ? 'they' : 'you' }} punched</div><p>by machine</p></div>
+      </div>
+      <div class="pd-don" *ngIf="donut.length; else noMac">
+        <svg viewBox="0 0 170 170" aria-hidden="true">
+          <circle class="trk" cx="85" cy="85" r="62"/>
+          <circle *ngFor="let s of donut; let j = index" class="sg" cx="85" cy="85" r="62" [attr.stroke]="s.c" [attr.stroke-dasharray]="s.dash" [attr.stroke-dashoffset]="s.off" [style.--j]="j"/>
+          <text class="c num" x="85" y="88" text-anchor="middle">{{ ct(d.summary.totalPunches) }}</text>
+          <text class="s" x="85" y="106" text-anchor="middle">PUNCHES</text>
+        </svg>
+        <div class="pd-dl">
+          <div class="r" *ngFor="let s of donut; let j = index" [style.--k]="j"><i class="sw" [style.--c]="s.c"></i><span>{{ s.label }}<small>{{ s.sub }}</small></span><b class="num">{{ s.pct }}%</b></div>
+        </div>
+      </div>
+      <ng-template #noMac><div class="pd-empty big"><i class="fas fa-fingerprint"></i>No punches this month</div></ng-template>
+    </section>
+  </div>
+
+  <!-- ═══ overlays (moved under <body> on start) ═══ -->
+  <div #ov class="pd pd-ov" [class.dk]="dark" [class.calm]="!motion">
+    <div class="pd-scrim" [class.open]="palOpen" (click)="closePal()"></div>
+    <div class="pd-pal" [class.open]="palOpen" role="dialog" aria-modal="true" aria-label="Search employee">
+      <div class="in">
+        <i class="fas fa-magnifying-glass"></i>
+        <input #palInput [(ngModel)]="q" (ngModelChange)="onQuery()" placeholder="Search by employee ID or name…" autocomplete="off" aria-label="Employee ID or name">
+        <span class="pd-spin sm" *ngIf="searching"></span>
+        <kbd>Esc</kbd>
+      </div>
+      <div class="fl" *ngIf="departments.length">
+        <select [(ngModel)]="dept" (ngModelChange)="search()" aria-label="Department">
+          <option value="">{{ scope === 'A' ? 'All departments' : 'All my departments' }}</option>
+          <option *ngFor="let x of departments" [value]="x">{{ deptName(x) }}</option>
+        </select>
+        <span class="pd-muted">{{ scope === 'A' ? 'You can see every employee' : 'Employees of your departments' }}</span>
+      </div>
+      <div class="ls">
+        <button *ngFor="let e of results; let i = index; trackBy: trackEmp" [class.act]="i === palIdx" (mouseenter)="palIdx = i" (click)="choose(e)" [style.--k]="i">
+          <span class="av">{{ initials(e.employeeName) }}</span>
+          <span class="t"><b>{{ title(e.employeeName) }}</b><small>{{ e.empId }} · {{ deptName(e.department) }}<ng-container *ngIf="e.designation"> · {{ title(e.designation) }}</ng-container></small></span>
+          <i class="fas fa-arrow-right go"></i>
+        </button>
+        <div class="pd-empty" *ngIf="!results.length && !searching">No employees found</div>
+      </div>
+      <div class="ft"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+    </div>
+
+    <div class="pd-scrim" [class.open]="!!drawer" (click)="closeDrawer()"></div>
+    <aside class="pd-dr" [class.open]="!!drawer" role="dialog" aria-modal="true" aria-label="Day details">
+      <ng-container *ngIf="drawer as x">
+        <div class="hd">
+          <small>{{ data?.employee?.empId }} · {{ title(data?.employee?.employeeName) }}</small>
+          <div class="pd-h3">{{ dateLong(x.date) }}</div>
+          <div class="pills">
+            <span class="pd-badge" [style.--c]="st[x.status].c" [style.--b]="st[x.status].b">{{ st[x.status].label }}</span>
+            <span class="pd-badge" *ngIf="x.isLate" style="--c:#b45309;--b:#fef3c7">Late arrival</span>
+          </div>
+          <button class="x" aria-label="Close" (click)="closeDrawer()"><i class="fas fa-xmark"></i></button>
+        </div>
+        <div class="bd">
+          <div class="pd-ds">
+            <div style="--c:#059669"><small>Worked</small><b class="num">{{ dur(x.workedMinutes) }}</b></div>
+            <div style="--c:#0284c7"><small>First → last</small><b class="num">{{ x.punchCount >= 2 ? dur(x.spanMinutes) : '—' }}</b></div>
+            <div style="--c:#7c3aed"><small>Punches</small><b class="num">{{ x.punchCount }}</b></div>
+          </div>
+          <p class="pd-note" *ngIf="x.holidayName"><i class="fas fa-umbrella-beach"></i>{{ x.holidayName }}</p>
+          <p class="pd-note" *ngIf="x.leaveDays > 0"><i class="fas fa-plane-departure"></i>Leave {{ x.leaveDays }} day</p>
+          <p class="pd-note" *ngIf="x.isWorkingDay && x.status !== 'LEAVE'"><i class="fas fa-bullseye"></i>Target {{ x.targetHours }}h · possible {{ x.punchCount >= 2 ? dur(x.possibleMinutes) : '—' }} (after {{ data?.summary?.lunchMinutes }} min lunch)</p>
+          <div class="pd-tline" *ngIf="x.punchCount; else nothing">
+            <ng-container *ngFor="let p of x.punches; let i = index">
+              <div class="tp" [style.--k]="i" [class.out]="p.kind === 'OUT'">
+                <span class="ic"><i class="fas" [class.fa-arrow-right-to-bracket]="p.kind === 'IN'" [class.fa-arrow-right-from-bracket]="p.kind === 'OUT'"></i></span>
+                <b class="num">{{ p.time }}</b>
+                <small>{{ p.kind === 'IN' ? 'In' : 'Out' }} · Machine {{ p.machineId }}<ng-container *ngIf="p.projectCode"> · {{ p.projectCode }}</ng-container></small>
+              </div>
+              <div class="gap" *ngIf="gapAfter(x, i) as g"><i class="fas fa-mug-hot"></i>Break {{ dur(g) }}</div>
+            </ng-container>
+            <div class="tp miss" *ngIf="x.punchCount % 2 === 1">
+              <span class="ic"><i class="fas fa-question"></i></span>
+              <b>{{ x.isToday ? 'Still inside' : 'Out punch missing' }}</b>
+              <small>{{ x.isToday ? 'The day is still running' : 'The last In has no matching Out' }}</small>
+            </div>
+          </div>
+          <ng-template #nothing><div class="pd-empty big"><i class="fas fa-fingerprint"></i>No punch recorded on this day</div></ng-template>
+        </div>
+        <div class="ac"><button class="pd-btn" (click)="closeDrawer()"><i class="fas fa-arrow-left"></i>Back</button></div>
+      </ng-container>
+    </aside>
+
+    <div class="pd-toast" [class.show]="!!toastMsg" role="status" aria-live="polite"><i class="fas fa-circle-check"></i><span>{{ toastMsg }}</span></div>
+  </div>
+</div>

@@ -407,6 +407,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
     if (has('/past-reports', '/apr-past-reports', '/leave-report', '/form-requests')) { return ['Services', 'Past Reports']; }
     if (has('/exit-form', '/rejoining-form', '/byod-form', '/leave-application', '/ot-request')) { return ['Services', 'Form Services']; }
     if (has('/employee-directory')) { return ['Services', 'People']; }
+    if (has('/punch-details')) { return ['Services', 'Attendance']; }
     if (has('/notice-management', '/hod-master', '/employee-master', '/dpr-hours-exception')) { return ['Admin', 'System Master']; }
     if (has('/profile')) { return ['Account']; }
     if (has('/qaqc-weekly')) { return ['Workspace', 'QA/QC']; }
@@ -759,6 +760,7 @@ export class layout implements OnInit, OnDestroy, AfterViewInit {
       '/hod-dash-access': 'HOD Dashboard Access',
       '/leave-report': 'Leave Application Report',
       '/employee-directory': 'Employee Directory',
+      '/punch-details': 'Punch Details',
       '/purchase-dashboard': 'Purchase Dashboard',
       '/wir-reports': 'WIR Reports',
       '/qtbt-reports': 'QTBT Reports',
